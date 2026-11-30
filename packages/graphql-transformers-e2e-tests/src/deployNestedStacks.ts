@@ -12,6 +12,7 @@ import { deleteUserPool, deleteIdentityPool } from './cognitoUtils';
 import { CloudFormationClient, sleepSecs } from './CloudFormationClient';
 import { S3Client } from './S3Client';
 import emptyBucket from './emptyBucket';
+import { encryptSearchDomains } from './searchDomainEncryption';
 
 function deleteDirectory(directory: string) {
   const files = fs.readdirSync(directory);
@@ -147,6 +148,7 @@ export async function deploy(
   }
   try {
     addAPIKeys(deploymentResources);
+    encryptSearchDomains(deploymentResources);
 
     writeDeploymentToDisk(deploymentResources, buildPath);
   } catch (e) {

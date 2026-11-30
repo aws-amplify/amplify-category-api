@@ -5,6 +5,7 @@ import {
   createRandomName,
   addAuthWithDefault,
   addApiWithoutSchema,
+  addSearchableEncryptionOverride,
   apiEnableDataStore,
   updateApiSchema,
   getProjectMeta,
@@ -46,6 +47,7 @@ describe('transformer model searchable migration test', () => {
     await addApiWithoutSchema(projRoot, { apiName: projectName });
     await apiEnableDataStore(projRoot, {});
     await updateApiSchema(projRoot, projectName, v2Schema);
+    await addSearchableEncryptionOverride(projRoot, projectName);
     await amplifyPush(projRoot);
 
     appSyncClient = getAppSyncClientFromProj(projRoot);
