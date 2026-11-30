@@ -6,6 +6,31 @@ import { addFeatureFlag } from './feature-flags';
 export function updateSchema(projectDir: string, projectName: string, schemaText: string, schemaFileName: string = 'schema.graphql') {
   const schemaPath = path.join(projectDir, 'amplify', 'backend', 'api', projectName, schemaFileName);
   fs.writeFileSync(schemaPath, schemaText);
+  enableSearchNodeToNodeEncryptionByDefault(projectDir, projectName, schemaText);
+}
+
+/**
+ * Turn on NodeToNodeEncryption in transform.conf.json when the schema uses @searchable, so test search domains
+ * are created encrypted. The CLI leaves it off for new domains unless the config says otherwise.
+ * A value the test already set (true or false) is kept. Only the v2 transformer reads this setting.
+ * @param projectDir root directory for the project
+ * @param apiName the name of the api resource
+ * @param schemaText the schema being written
+ */
+export function enableSearchNodeToNodeEncryptionByDefault(projectDir: string, apiName: string, schemaText: string): void {
+  if (!schemaText.includes('@searchable')) {
+    return;
+  }
+  const configPath = path.join(projectDir, 'amplify', 'backend', 'api', apiName, TRANSFORM_CONFIG_FILE_NAME);
+  if (!fs.existsSync(configPath)) {
+    return;
+  }
+  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  if (config.NodeToNodeEncryption !== undefined) {
+    return;
+  }
+  config.NodeToNodeEncryption = true;
+  fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
 }
 
 export function updateConfig(projectDir: string, projectName: string, config: any = {}) {
