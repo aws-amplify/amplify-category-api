@@ -30,6 +30,8 @@ import { authConfigToAppSyncAuthType } from '../utils/auth-config-to-app-sync-au
 import { checkAppsyncApiResourceMigration } from '../utils/check-appsync-api-migration';
 import { defineGlobalSandboxMode } from '../utils/global-sandbox-mode';
 import { resolverConfigToConflictResolution } from '../utils/resolver-config-to-conflict-resolution-bi-di-mapper';
+import { MIGRATION_GUIDE_URL } from '../utils/preserve-sync-fields';
+import { ApiArtifactHandlerOptions } from '../../api-artifact-handler';
 
 const serviceName = 'AppSync';
 const elasticContainerServiceName = 'ElasticContainer';
@@ -343,6 +345,7 @@ export const serviceApiInputWalkthrough = async (context: $TSContext, serviceMet
 const updateApiInputWalkthrough = async (context: $TSContext, project: Record<string, any>, resolverConfig, modelTypes) => {
   let authConfig;
   let defaultAuthType;
+  let preserveSyncFields: boolean | undefined;
   const updateChoices = [
     {
       name: 'Authorization modes',
@@ -379,6 +382,15 @@ const updateApiInputWalkthrough = async (context: $TSContext, project: Record<st
     resolverConfig = await askResolverConflictHandlerQuestion(context, modelTypes);
   } else if (updateOption === 'DISABLE_CONFLICT') {
     resolverConfig = {};
+    preserveSyncFields = await prompter.yesOrNo(
+      'Keep the _version, _deleted and _lastChangedAt fields on each @model? ' +
+        '(Recommended, keeps existing DataStore client code working after conflict detection is disabled)',
+      true,
+    );
+    if (!preserveSyncFields) {
+      printer.info('Sync fields will be removed. Clients that still send _version, _deleted or _lastChangedAt will break.');
+      printer.info(`Migration guide: ${MIGRATION_GUIDE_URL}`);
+    }
   } else if (updateOption === 'AUTH_MODE') {
     ({ authConfig, defaultAuthType } = await askDefaultAuthQuestion(context));
     authConfig = await askAdditionalAuthQuestions(context, authConfig, defaultAuthType);
@@ -389,6 +401,7 @@ const updateApiInputWalkthrough = async (context: $TSContext, project: Record<st
   return {
     authConfig,
     resolverConfig,
+    preserveSyncFields,
   };
 };
 
@@ -435,7 +448,13 @@ export const serviceWalkthrough = async (context: $TSContext, serviceMetadata: R
   };
 };
 
-export const updateWalkthrough = async (context: $TSContext): Promise<UpdateApiRequest> => {
+/** Result of the AppSync {@link updateWalkthrough}: the update request plus how the artifact handler should apply it. */
+export interface AppSyncUpdateWalkthroughResult {
+  request: UpdateApiRequest;
+  artifactHandlerOptions: ApiArtifactHandlerOptions;
+}
+
+export const updateWalkthrough = async (context: $TSContext): Promise<AppSyncUpdateWalkthroughResult> => {
   const { allResources } = await context.amplify.getResourceStatus();
   let resourceDir;
   let resourceName;
@@ -483,19 +502,23 @@ export const updateWalkthrough = async (context: $TSContext): Promise<UpdateApiR
     });
   }
 
-  ({ authConfig, resolverConfig } = await updateApiInputWalkthrough(context, project, resolverConfig, modelTypes));
+  const walkthroughResult = await updateApiInputWalkthrough(context, project, resolverConfig, modelTypes);
+  ({ authConfig, resolverConfig } = walkthroughResult);
 
   return {
-    version: 1,
-    serviceModification: {
-      serviceName: 'AppSync',
-      defaultAuthType: authConfigToAppSyncAuthType(authConfig ? authConfig.defaultAuthentication : undefined),
-      additionalAuthTypes:
-        authConfig && authConfig.additionalAuthenticationProviders
-          ? authConfig.additionalAuthenticationProviders.map(authConfigToAppSyncAuthType)
-          : undefined,
-      conflictResolution: resolverConfigToConflictResolution(resolverConfig),
+    request: {
+      version: 1,
+      serviceModification: {
+        serviceName: 'AppSync',
+        defaultAuthType: authConfigToAppSyncAuthType(authConfig ? authConfig.defaultAuthentication : undefined),
+        additionalAuthTypes:
+          authConfig && authConfig.additionalAuthenticationProviders
+            ? authConfig.additionalAuthenticationProviders.map(authConfigToAppSyncAuthType)
+            : undefined,
+        conflictResolution: resolverConfigToConflictResolution(resolverConfig),
+      },
     },
+    artifactHandlerOptions: { preserveSyncFields: walkthroughResult.preserveSyncFields },
   };
 };
 

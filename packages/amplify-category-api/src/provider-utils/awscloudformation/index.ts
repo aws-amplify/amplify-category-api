@@ -6,6 +6,7 @@ import inquirer from 'inquirer';
 import { category } from '../../category-constants';
 import { ApigwInputState } from './apigw-input-state';
 import { getCfnApiArtifactHandler } from './cfn-api-artifact-handler';
+import type { AppSyncUpdateWalkthroughResult } from './service-walkthroughs/appSync-walkthrough';
 import { addResource as addContainer, updateResource as updateContainer } from './containers-handler';
 import { legacyAddResource } from './legacy-add-resource';
 import {
@@ -259,16 +260,18 @@ async function updateNonContainerResource(context: $TSContext, service: string) 
     exitOnNextTick(0);
   }
 
-  const updateWalkthroughPromise: Promise<UpdateApiRequest> = updateWalkthrough(context, defaultValuesFilename, serviceMetadata);
-
-  switch (service) {
-    case AmplifySupportedService.APPSYNC:
-      return updateWalkthroughPromise.then(getCfnApiArtifactHandler(context).updateArtifacts);
-    default: {
-      const apigwInputState = new ApigwInputState(context);
-      return apigwInputState.updateApigwResource(updateWalkthroughPromise);
-    }
+  if (service === AmplifySupportedService.APPSYNC) {
+    const { request, artifactHandlerOptions }: AppSyncUpdateWalkthroughResult = await updateWalkthrough(
+      context,
+      defaultValuesFilename,
+      serviceMetadata,
+    );
+    return getCfnApiArtifactHandler(context).updateArtifacts(request, artifactHandlerOptions);
   }
+
+  const updateWalkthroughPromise: Promise<UpdateApiRequest> = updateWalkthrough(context, defaultValuesFilename, serviceMetadata);
+  const apigwInputState = new ApigwInputState(context);
+  return apigwInputState.updateApigwResource(updateWalkthroughPromise);
 }
 
 export async function migrateResource(context: $TSContext, projectPath: string, service: string, resourceName: string) {

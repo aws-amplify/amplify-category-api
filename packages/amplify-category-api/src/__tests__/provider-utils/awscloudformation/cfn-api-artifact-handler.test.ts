@@ -3,7 +3,7 @@ import { $TSContext, pathManager } from '@aws-amplify/amplify-cli-core';
 import { AddApiRequest, UpdateApiRequest } from 'amplify-headless-interface';
 import { printer } from '@aws-amplify/amplify-prompts';
 import * as fs from 'fs-extra';
-import { writeTransformerConfiguration } from 'graphql-transformer-core';
+import { readTransformerConfiguration, writeTransformerConfiguration } from 'graphql-transformer-core';
 import _ from 'lodash';
 import { AppsyncApiInputState } from '../../../provider-utils/awscloudformation/api-input-manager/appsync-api-input-state';
 import { category } from '../../../category-constants';
@@ -15,6 +15,7 @@ import {
   getAppSyncAuthConfig,
   getAppSyncResourceName,
 } from '../../../provider-utils/awscloudformation/utils/amplify-meta-utils';
+import { preserveSyncFieldsOnDisable } from '../../../provider-utils/awscloudformation/utils/preserve-sync-fields';
 
 const testAuthId = 'testAuthId';
 
@@ -27,6 +28,11 @@ jest.mock('../../../provider-utils/awscloudformation/api-input-manager/appsync-a
 jest.mock('graphql-transformer-core', () => ({
   readTransformerConfiguration: jest.fn(async () => ({})),
   writeTransformerConfiguration: jest.fn(),
+}));
+
+jest.mock('../../../provider-utils/awscloudformation/utils/preserve-sync-fields', () => ({
+  ...(jest.requireActual('../../../provider-utils/awscloudformation/utils/preserve-sync-fields') as Record<string, unknown>),
+  preserveSyncFieldsOnDisable: jest.fn(),
 }));
 
 jest.mock('../../../provider-utils/awscloudformation/utils/amplify-meta-utils', () => ({
@@ -68,6 +74,8 @@ pathManagerMock.getResourceDirectoryPath = jest.fn().mockReturnValue(`${backendD
 
 const fsMock = fs as unknown as jest.Mocked<typeof fs>;
 const writeTransformerConfigurationMock = writeTransformerConfiguration as jest.MockedFunction<typeof writeTransformerConfiguration>;
+const readTransformerConfigurationMock = readTransformerConfiguration as jest.MockedFunction<typeof readTransformerConfiguration>;
+const preserveSyncFieldsOnDisableMock = preserveSyncFieldsOnDisable as jest.MockedFunction<typeof preserveSyncFieldsOnDisable>;
 const getAppSyncResourceNameMock = getAppSyncResourceName as jest.MockedFunction<typeof getAppSyncResourceName>;
 const getAppSyncAuthConfigMock = getAppSyncAuthConfig as jest.MockedFunction<typeof getAppSyncAuthConfig>;
 const authConfigHasApiKeyMock = authConfigHasApiKey as jest.MockedFunction<typeof authConfigHasApiKey>;
@@ -389,5 +397,86 @@ describe('update artifacts', () => {
         }),
       }),
     );
+  });
+});
+
+describe('update artifacts when conflict detection is disabled', () => {
+  const resourceDir = `${backendDirPathStub}/api/${testApiName}`;
+  const enabledResolverConfig = { project: { ConflictDetection: 'VERSION', ConflictHandler: 'AUTOMERGE' } };
+  const disableRequest = (): UpdateApiRequest => ({
+    version: 1,
+    serviceModification: { serviceName: 'AppSync', conflictResolution: {} },
+  });
+  const handlerFor = (options: Record<string, unknown>): ApiArtifactHandler =>
+    getCfnApiArtifactHandler({ ...contextStub, input: { options } } as unknown as $TSContext);
+
+  beforeAll(() => {
+    getAppSyncResourceNameMock.mockImplementation(() => testApiName);
+    getAppSyncAuthConfigMock.mockImplementation(() => ({
+      defaultAuthentication: { authenticationType: 'API_KEY', apiKeyConfig: { apiKeyExpirationDays: 7, description: '' } },
+      additionalAuthenticationProviders: [],
+    }));
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    readTransformerConfigurationMock.mockImplementation(
+      async () => ({ Version: 5, ResolverConfig: _.cloneDeep(enabledResolverConfig) } as any),
+    );
+  });
+
+  afterAll(() => {
+    readTransformerConfigurationMock.mockImplementation(async () => ({} as any));
+  });
+
+  it('preserves the sync fields by default for a headless disable, after writing the resolver config and before compiling', async () => {
+    await handlerFor({ headless: true }).updateArtifacts(disableRequest());
+
+    expect(preserveSyncFieldsOnDisableMock).toHaveBeenCalledTimes(1);
+    expect(preserveSyncFieldsOnDisableMock).toHaveBeenCalledWith(resourceDir);
+    expect(writeTransformerConfigurationMock).toHaveBeenCalledWith(resourceDir, { Version: 5, ResolverConfig: undefined });
+    const [preserveOrder] = preserveSyncFieldsOnDisableMock.mock.invocationCallOrder;
+    expect(writeTransformerConfigurationMock.mock.invocationCallOrder[0]).toBeLessThan(preserveOrder);
+    expect(preserveOrder).toBeLessThan(contextStub.amplify.executeProviderUtils.mock.invocationCallOrder[0]);
+  });
+
+  it('skips preservation for a headless disable when --skip-preserve-sync-fields is set', async () => {
+    await handlerFor({ headless: true, 'skip-preserve-sync-fields': true }).updateArtifacts(disableRequest());
+
+    expect(preserveSyncFieldsOnDisableMock).not.toHaveBeenCalled();
+    expect(writeTransformerConfigurationMock).toHaveBeenCalledWith(resourceDir, { Version: 5, ResolverConfig: undefined });
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('follows the walkthrough answer (preserveSyncFields: %s)', async (preserveSyncFields, expectedCalls) => {
+    await handlerFor({}).updateArtifacts(disableRequest(), { preserveSyncFields });
+
+    expect(preserveSyncFieldsOnDisableMock).toHaveBeenCalledTimes(expectedCalls);
+  });
+
+  it('does nothing when conflict detection was not enabled before', async () => {
+    readTransformerConfigurationMock.mockImplementation(async () => ({ Version: 5 } as any));
+
+    await handlerFor({ headless: true }).updateArtifacts(disableRequest());
+
+    expect(preserveSyncFieldsOnDisableMock).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the update keeps conflict detection enabled', async () => {
+    const request = disableRequest();
+    request.serviceModification.conflictResolution = { defaultResolutionStrategy: { type: 'OPTIMISTIC_CONCURRENCY' } };
+
+    await handlerFor({ headless: true }).updateArtifacts(request);
+
+    expect(preserveSyncFieldsOnDisableMock).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the update does not touch conflict resolution', async () => {
+    await handlerFor({ headless: true }).updateArtifacts({ version: 1, serviceModification: { serviceName: 'AppSync' } });
+
+    expect(preserveSyncFieldsOnDisableMock).not.toHaveBeenCalled();
+    expect(readTransformerConfigurationMock).not.toHaveBeenCalled();
   });
 });

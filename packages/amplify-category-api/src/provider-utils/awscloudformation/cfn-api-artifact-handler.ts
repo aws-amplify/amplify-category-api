@@ -30,6 +30,7 @@ import { authConfigHasApiKey, checkIfAuthExists, getAppSyncAuthConfig, getAppSyn
 import { appSyncAuthTypeToAuthConfig } from './utils/auth-config-to-app-sync-auth-type-bi-di-mapper';
 import { printApiKeyWarnings } from './utils/print-api-key-warnings';
 import { conflictResolutionToResolverConfig } from './utils/resolver-config-to-conflict-resolution-bi-di-mapper';
+import { preserveSyncFieldsOnDisable, SKIP_PRESERVE_SYNC_FIELDS_FLAG } from './utils/preserve-sync-fields';
 
 // keep in sync with ServiceName in amplify-category-function, but probably it will not change
 const FunctionServiceNameLambdaFunction = 'Lambda';
@@ -136,7 +137,10 @@ class CfnApiArtifactHandler implements ApiArtifactHandler {
     // execute this behavior before the call to `updateAppsyncCLIInputs`.
     if (updates.conflictResolution) {
       updates.conflictResolution = await this.createResolverResources(updates.conflictResolution);
-      await writeResolverConfig(updates.conflictResolution, resourceDir);
+      const conflictDetectionDisabled = await writeResolverConfig(updates.conflictResolution, resourceDir);
+      if (conflictDetectionDisabled && this.shouldPreserveSyncFields(opts)) {
+        await preserveSyncFieldsOnDisable(resourceDir);
+      }
     }
 
     // update appsync cli-inputs
@@ -178,6 +182,9 @@ class CfnApiArtifactHandler implements ApiArtifactHandler {
   private writeSchema = (resourceDir: string, schema: string): void => {
     fs.writeFileSync(resourceDir, schema);
   };
+
+  private shouldPreserveSyncFields = (opts?: ApiArtifactHandlerOptions): boolean =>
+    opts?.preserveSyncFields ?? !this.context.input?.options?.[SKIP_PRESERVE_SYNC_FIELDS_FLAG];
 
   private getResourceDir = (apiName: string): string => pathManager.getResourceDirectoryPath(undefined, category, apiName);
 
@@ -371,11 +378,15 @@ class CfnApiArtifactHandler implements ApiArtifactHandler {
  * Long-term, the class above should be extended to also include REST API generation
  *
  * write to the transformer conf if the resolverConfig is valid
+ *
+ * @returns true when this write turned conflict detection off, i.e. it was enabled before and is disabled now.
  */
-export const writeResolverConfig = async (conflictResolution: ConflictResolution, resourceDir: string): Promise<void> => {
+export const writeResolverConfig = async (conflictResolution: ConflictResolution, resourceDir: string): Promise<boolean> => {
   const localTransformerConfig = await readTransformerConfiguration(resourceDir);
+  const wasEnabled = !_.isEmpty(localTransformerConfig.ResolverConfig);
   localTransformerConfig.ResolverConfig = conflictResolutionToResolverConfig(conflictResolution);
   await writeTransformerConfiguration(resourceDir, localTransformerConfig);
+  return wasEnabled && _.isEmpty(localTransformerConfig.ResolverConfig);
 };
 
 const amendDependsOnForAuthConfig = (currentDependsOn: DependsOnEntry[], authConfig: AuthConfig): DependsOnEntry[] => {
