@@ -558,6 +558,8 @@ export function apiDisableDataStore(cwd: string, settings: any) {
       .wait(/.*Select a setting to edit.*/)
       .sendKeyDown(2) // Disable conflict detection
       .sendCarriageReturn()
+      .wait(/.*Keep the _version, _deleted and _lastChangedAt fields on each @model.*/)
+      .sendCarriageReturn() // Accept the default (keep the fields)
       .wait(/.*Successfully updated resource.*/)
       .sendEof()
       .run((err: Error) => {
