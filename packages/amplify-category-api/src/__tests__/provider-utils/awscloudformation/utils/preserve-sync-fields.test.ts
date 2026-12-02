@@ -1,14 +1,17 @@
-/** Unit tests for `utils/preserve-sync-fields`. */
 /* eslint-disable no-underscore-dangle */
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs-extra';
 import { printer } from '@aws-amplify/amplify-prompts';
+import { constructTransformerChain } from '@aws-amplify/graphql-transformer';
+import { ConflictHandlerType } from '@aws-amplify/graphql-transformer-core';
+import { testTransform } from '@aws-amplify/graphql-transformer-test-utils';
+import { Kind, ObjectTypeDefinitionNode, parse, print } from 'graphql';
 import {
   injectSyncFields,
   MIGRATION_GUIDE_URL,
   preserveSyncFieldsOnDisable,
-  SCHEMA_BACKUP_FILENAME,
+  SCHEMA_BACKUP_INFIX,
 } from '../../../../provider-utils/awscloudformation/utils/preserve-sync-fields';
 
 jest.mock('@aws-amplify/amplify-prompts');
@@ -19,43 +22,23 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-/** True iff all three sync fields are present with correct scalar types. */
-/* eslint-disable @typescript-eslint/no-var-requires, global-require */
-
-/** Recursively unwrap NonNullType / ListType wrappers to find the underlying NamedType scalar. */
-const unwrapScalarName = (typeNode: { kind: string; name?: { value: string }; type?: unknown }): string => {
-  if (typeNode.kind === 'NamedType' && typeNode.name) return typeNode.name.value;
-  if ((typeNode.kind === 'NonNullType' || typeNode.kind === 'ListType') && typeNode.type) {
-    return unwrapScalarName(typeNode.type as { kind: string; name?: { value: string }; type?: unknown });
-  }
-  return '';
+/** Map of field name to printed type (e.g. `Int!`) for one object type of `schema`. */
+const fieldTypesOf = (schema: string, typeName: string): Record<string, string> => {
+  const definition = parse(schema).definitions.find(
+    (d): d is ObjectTypeDefinitionNode => d.kind === Kind.OBJECT_TYPE_DEFINITION && d.name.value === typeName,
+  );
+  return Object.fromEntries((definition?.fields ?? []).map((f) => [f.name.value, print(f.type)]));
 };
 
+/** True if `typeName` declares all three sync fields with the scalar the transformer would emit (nullable or not). */
 const hasAllSyncFields = (schema: string, typeName: string): boolean => {
-  const { parse, visit } = require('graphql');
-  const ast = parse(schema, { noLocation: true });
-  const found = { _version: false, _deleted: false, _lastChangedAt: false };
-  visit(ast, {
-    ObjectTypeDefinition: (node: {
-      name: { value: string };
-      fields?: ReadonlyArray<{
-        name: { value: string };
-        type: { kind: string; name?: { value: string }; type?: unknown };
-      }>;
-    }) => {
-      if (node.name.value !== typeName) return undefined;
-      for (const field of node.fields ?? []) {
-        const scalar = unwrapScalarName(field.type);
-        if (field.name.value === '_version' && scalar === 'Int') found._version = true;
-        if (field.name.value === '_deleted' && scalar === 'Boolean') found._deleted = true;
-        if (field.name.value === '_lastChangedAt' && scalar === 'AWSTimestamp') found._lastChangedAt = true;
-      }
-      return undefined;
-    },
-  });
-  return found._version && found._deleted && found._lastChangedAt;
+  const types = fieldTypesOf(schema, typeName);
+  return (
+    /^Int!?$/.test(types._version ?? '') && /^Boolean!?$/.test(types._deleted ?? '') && /^AWSTimestamp!?$/.test(types._lastChangedAt ?? '')
+  );
 };
-/* eslint-enable @typescript-eslint/no-var-requires, global-require */
+
+const printedMessages = (mock: { mock: { calls: unknown[][] } }): string => mock.mock.calls.map((args) => String(args[0])).join('\n');
 
 describe('injectSyncFields', () => {
   it('adds the three sync fields to a @model type that lacks them', () => {
@@ -68,10 +51,78 @@ describe('injectSyncFields', () => {
     const result = injectSyncFields(schema);
     expect(result.modifiedModels).toEqual(['Todo']);
     expect(result.manyToManyRelations).toEqual([]);
+    expect(result.typeMismatches).toEqual([]);
     expect(hasAllSyncFields(result.updated, 'Todo')).toBe(true);
   });
 
-  it('is idempotent — running twice yields the same output as once', () => {
+  it('only inserts text, keeping comments, descriptions and formatting of the rest of the schema', () => {
+    const schema = [
+      '# Global comment',
+      'input AMPLIFY { globalAuthRule: AuthRule = { allow: public } }',
+      '',
+      '"""',
+      'A todo item',
+      '"""',
+      'type Todo @model   @auth(rules: [{allow: public}]) {',
+      '    id: ID!',
+      '    # what needs to be done',
+      '    title: String! # inline comment',
+      '    # trailing comment',
+      '}',
+      '',
+      'type   NotAModel { id: ID }',
+      '',
+    ].join('\n');
+
+    const result = injectSyncFields(schema);
+
+    expect(result.updated).toBe(
+      [
+        '# Global comment',
+        'input AMPLIFY { globalAuthRule: AuthRule = { allow: public } }',
+        '',
+        '"""',
+        'A todo item',
+        '"""',
+        'type Todo @model   @auth(rules: [{allow: public}]) {',
+        '    id: ID!',
+        '    # what needs to be done',
+        '    title: String! # inline comment',
+        '    # trailing comment',
+        '    _version: Int',
+        '    _deleted: Boolean',
+        '    _lastChangedAt: AWSTimestamp',
+        '}',
+        '',
+        'type   NotAModel { id: ID }',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('keeps CRLF line endings', () => {
+    const schema = 'type Todo @model {\r\n  id: ID!\r\n}\r\n';
+    expect(injectSyncFields(schema).updated).toBe(
+      'type Todo @model {\r\n  id: ID!\r\n  _version: Int\r\n  _deleted: Boolean\r\n  _lastChangedAt: AWSTimestamp\r\n}\r\n',
+    );
+  });
+
+  it('appends inline when the closing brace shares a line with the fields', () => {
+    expect(injectSyncFields('type Todo @model { id: ID! }').updated).toBe(
+      'type Todo @model { id: ID! _version: Int _deleted: Boolean _lastChangedAt: AWSTimestamp }',
+    );
+    expect(injectSyncFields('type Todo @model {id: ID!}').updated).toBe(
+      'type Todo @model {id: ID! _version: Int _deleted: Boolean _lastChangedAt: AWSTimestamp }',
+    );
+  });
+
+  it('adds a field block to a @model type declared without fields', () => {
+    const result = injectSyncFields('type Todo @model\n');
+    expect(result.updated).toBe('type Todo @model {\n  _version: Int\n  _deleted: Boolean\n  _lastChangedAt: AWSTimestamp\n}\n');
+    expect(hasAllSyncFields(result.updated, 'Todo')).toBe(true);
+  });
+
+  it('is idempotent: running twice yields the same output as once', () => {
     const schema = `
       type Todo @model {
         id: ID!
@@ -96,13 +147,13 @@ describe('injectSyncFields', () => {
     `;
     const result = injectSyncFields(schema);
     expect(result.modifiedModels).toEqual([]);
+    expect(result.updated).toBe(schema);
   });
 
-  it('recognises existing sync fields declared with NonNullType wrappers (e.g. Int!)', () => {
+  it('accepts existing sync fields declared as non-null (e.g. Int!)', () => {
     const schema = `
       type Todo @model {
         id: ID!
-        title: String!
         _version: Int!
         _deleted: Boolean!
         _lastChangedAt: AWSTimestamp!
@@ -110,7 +161,29 @@ describe('injectSyncFields', () => {
     `;
     const result = injectSyncFields(schema);
     expect(result.modifiedModels).toEqual([]);
-    expect(hasAllSyncFields(result.updated, 'Todo')).toBe(true);
+    expect(result.typeMismatches).toEqual([]);
+  });
+
+  it('reports existing sync fields with an incompatible type and leaves them unchanged', () => {
+    const schema = `
+      type Todo @model {
+        id: ID!
+        _version: String
+        _deleted: [Boolean]
+      }
+    `;
+    const result = injectSyncFields(schema);
+    expect(result.typeMismatches).toEqual([
+      { modelName: 'Todo', fieldName: '_version', expectedType: 'Int', actualType: 'String' },
+      { modelName: 'Todo', fieldName: '_deleted', expectedType: 'Boolean', actualType: '[Boolean]' },
+    ]);
+    expect(result.modifiedModels).toEqual(['Todo']);
+    expect(fieldTypesOf(result.updated, 'Todo')).toEqual({
+      id: 'ID!',
+      _version: 'String',
+      _deleted: '[Boolean]',
+      _lastChangedAt: 'AWSTimestamp',
+    });
   });
 
   it.each([
@@ -130,8 +203,10 @@ describe('injectSyncFields', () => {
     }
   });
 
-  it('ignores object types that are not annotated with @model', () => {
+  it('ignores object types that are not annotated with @model, enums and scalars', () => {
     const schema = `
+      enum Status { ACTIVE INACTIVE }
+      scalar MyScalar
       type Todo @model {
         id: ID!
       }
@@ -141,44 +216,10 @@ describe('injectSyncFields', () => {
     `;
     const result = injectSyncFields(schema);
     expect(result.modifiedModels).toEqual(['Todo']);
-    expect(result.updated).not.toMatch(/type\s+NotAModel\s*\{[^}]*_version/s);
-  });
-
-  it('ignores enum and scalar definitions', () => {
-    const schema = `
-      enum Status { ACTIVE INACTIVE }
-      scalar MyScalar
-      type Todo @model { id: ID! }
-    `;
-    const result = injectSyncFields(schema);
-    expect(result.modifiedModels).toEqual(['Todo']);
-    expect(result.manyToManyRelations).toEqual([]);
+    expect(fieldTypesOf(result.updated, 'NotAModel')).toEqual({ id: 'ID!' });
   });
 
   it('tracks @manyToMany relations by relationName and enumerates source models', () => {
-    const schema = `
-      type Card @model {
-        id: ID!
-        title: String!
-        labels: [Label] @manyToMany(relationName: "CardLabel")
-      }
-      type Label @model {
-        id: ID!
-        name: String!
-        cards: [Card] @manyToMany(relationName: "CardLabel")
-      }
-    `;
-    const result = injectSyncFields(schema);
-    expect(result.modifiedModels.sort()).toEqual(['Card', 'Label']);
-    expect(result.manyToManyRelations).toHaveLength(1);
-    expect(result.manyToManyRelations[0].relationName).toBe('CardLabel');
-    expect(result.manyToManyRelations[0].sourceModels).toEqual(['Card', 'Label']);
-    expect(hasAllSyncFields(result.updated, 'Card')).toBe(true);
-    expect(hasAllSyncFields(result.updated, 'Label')).toBe(true);
-    expect(result.updated).not.toMatch(/type\s+CardLabel\b/);
-  });
-
-  it('tracks multiple distinct @manyToMany relations', () => {
     const schema = `
       type User @model { id: ID! }
       type Post @model {
@@ -192,59 +233,31 @@ describe('injectSyncFields', () => {
       }
     `;
     const result = injectSyncFields(schema);
-    expect(result.manyToManyRelations.map((r) => r.relationName)).toEqual(['PostCollaborator', 'PostTag']);
-    expect(result.manyToManyRelations.find((r) => r.relationName === 'PostTag')?.sourceModels).toEqual(['Post', 'Tag']);
-    expect(result.manyToManyRelations.find((r) => r.relationName === 'PostCollaborator')?.sourceModels).toEqual(['Post']);
+    expect(result.manyToManyRelations).toEqual([
+      { relationName: 'PostCollaborator', sourceModels: ['Post'] },
+      { relationName: 'PostTag', sourceModels: ['Post', 'Tag'] },
+    ]);
+    expect(result.modifiedModels).toEqual(['User', 'Post', 'Tag']);
+    expect(result.updated).not.toMatch(/type\s+PostTag\b/);
   });
 
-  it('preserves @auth, @hasMany, @belongsTo, and @index directives on other fields', () => {
+  it('preserves directives on the type and on other fields', () => {
     const schema = `
       type Board @model
         @auth(rules: [{ allow: owner, ownerField: "owner", identityClaim: "email" }]) {
         id: ID!
-        name: String!
         owner: String
-        workspaceID: ID! @index(name: "byWorkspace")
         columns: [Column] @hasMany(indexName: "byBoard", fields: ["id"])
       }
       type Column @model {
         id: ID!
-        name: String!
         boardID: ID! @index(name: "byBoard")
         board: Board @belongsTo(fields: ["boardID"])
       }
     `;
     const result = injectSyncFields(schema);
-    expect(result.modifiedModels.sort()).toEqual(['Board', 'Column']);
-    expect(result.updated).toMatch(/@auth\(rules:/);
-    expect(result.updated).toMatch(/@hasMany\(indexName: "byBoard"/);
-    expect(result.updated).toMatch(/@belongsTo\(fields:/);
-    expect(result.updated).toMatch(/@index\(name: "byBoard"\)/);
-    expect(hasAllSyncFields(result.updated, 'Board')).toBe(true);
-    expect(hasAllSyncFields(result.updated, 'Column')).toBe(true);
-  });
-
-  it('uses correct scalar types: Int, Boolean, AWSTimestamp', () => {
-    const schema = 'type Todo @model { id: ID! }';
-    const result = injectSyncFields(schema);
-    expect(result.updated).toMatch(/_version:\s*Int\b/);
-    expect(result.updated).toMatch(/_deleted:\s*Boolean\b/);
-    expect(result.updated).toMatch(/_lastChangedAt:\s*AWSTimestamp\b/);
-  });
-
-  it('returns empty lists for a schema with no @model types', () => {
-    const schema = `
-      type NotAModel {
-        id: ID!
-      }
-      enum Status {
-        ACTIVE
-        INACTIVE
-      }
-    `;
-    const result = injectSyncFields(schema);
-    expect(result.modifiedModels).toEqual([]);
-    expect(result.manyToManyRelations).toEqual([]);
+    expect(result.modifiedModels).toEqual(['Board', 'Column']);
+    expect(result.updated.replace(/\s+_version: Int\s+_deleted: Boolean\s+_lastChangedAt: AWSTimestamp/g, '')).toBe(schema);
   });
 
   it('throws on syntactically invalid SDL (caller expected to catch)', () => {
@@ -252,8 +265,44 @@ describe('injectSyncFields', () => {
   });
 });
 
+describe('transformer output for a schema with preserved sync fields', () => {
+  const injected = injectSyncFields(`
+    type Todo @model {
+      id: ID!
+      title: String!
+    }
+  `).updated;
+
+  it('compiles with conflict detection disabled and exposes the fields in inputs and filters', () => {
+    const out = testTransform({ schema: injected, transformers: constructTransformerChain() });
+    const outputSchema = out.schema;
+
+    for (const typeName of ['Todo', 'CreateTodoInput', 'UpdateTodoInput']) {
+      const fields = parse(outputSchema).definitions.find((d) => 'name' in d && d.name?.value === typeName) as ObjectTypeDefinitionNode;
+      const types = Object.fromEntries((fields.fields ?? []).map((f) => [f.name.value, print(f.type)]));
+      expect(types).toMatchObject({ _version: 'Int', _deleted: 'Boolean', _lastChangedAt: 'AWSTimestamp' });
+    }
+    expect(outputSchema).toMatch(/input ModelTodoFilterInput \{[^}]*_version: ModelIntInput[^}]*\}/s);
+    expect(outputSchema).toMatch(/input ModelTodoFilterInput \{[^}]*_deleted: ModelBooleanInput[^}]*\}/s);
+    expect(outputSchema).not.toMatch(/syncTodos/);
+  });
+
+  it('fails when conflict detection is enabled again without removing the fields first', () => {
+    expect(() =>
+      testTransform({
+        schema: injected,
+        transformers: constructTransformerChain(),
+        resolverConfig: { project: { ConflictDetection: 'VERSION', ConflictHandler: ConflictHandlerType.AUTOMERGE } },
+      }),
+    ).toThrow(/has already a field with name _(version|deleted|lastChangedAt)/);
+  });
+});
+
 describe('preserveSyncFieldsOnDisable', () => {
   let tmpDir: string;
+
+  const backupsIn = async (dir: string, rootName: string): Promise<string[]> =>
+    (await fs.readdir(dir)).filter((name) => name.startsWith(`${rootName}${SCHEMA_BACKUP_INFIX}`)).sort();
 
   beforeEach(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'preserve-sync-fields-test-'));
@@ -263,64 +312,127 @@ describe('preserveSyncFieldsOnDisable', () => {
     await fs.remove(tmpDir);
   });
 
-  it('rewrites schema.graphql and writes a one-time backup', async () => {
+  it('rewrites schema.graphql and writes a timestamped backup of the previous version', async () => {
     const schemaPath = path.join(tmpDir, 'schema.graphql');
     const original = 'type Todo @model {\n  id: ID!\n  title: String!\n}\n';
     await fs.writeFile(schemaPath, original);
 
     await preserveSyncFieldsOnDisable(tmpDir);
 
-    const backup = await fs.readFile(path.join(tmpDir, SCHEMA_BACKUP_FILENAME), 'utf8');
-    expect(backup).toBe(original);
-
-    const updated = await fs.readFile(schemaPath, 'utf8');
-    expect(hasAllSyncFields(updated, 'Todo')).toBe(true);
+    const backups = await backupsIn(tmpDir, 'schema.graphql');
+    expect(backups).toHaveLength(1);
+    expect(backups[0]).toMatch(/^schema\.graphql\.pre-disable-backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/);
+    expect(await fs.readFile(path.join(tmpDir, backups[0]), 'utf8')).toBe(original);
+    expect(hasAllSyncFields(await fs.readFile(schemaPath, 'utf8'), 'Todo')).toBe(true);
   });
 
-  it('does not overwrite an existing backup on a second run', async () => {
+  it('writes a new backup on every disable instead of keeping a stale one', async () => {
     const schemaPath = path.join(tmpDir, 'schema.graphql');
-    const backupPath = path.join(tmpDir, SCHEMA_BACKUP_FILENAME);
-    await fs.writeFile(schemaPath, 'type Todo @model {\n  id: ID!\n}\n');
-    await fs.writeFile(backupPath, 'PREEXISTING BACKUP CONTENTS');
+    const first = 'type Todo @model {\n  id: ID!\n}\n';
+    const second = 'type Todo @model {\n  id: ID!\n  done: Boolean\n}\n';
+
+    await fs.writeFile(schemaPath, first);
+    await preserveSyncFieldsOnDisable(tmpDir);
+    await fs.writeFile(schemaPath, second);
+    await preserveSyncFieldsOnDisable(tmpDir);
+
+    const backups = await backupsIn(tmpDir, 'schema.graphql');
+    expect(backups).toHaveLength(2);
+    const contents = await Promise.all(backups.map((name) => fs.readFile(path.join(tmpDir, name), 'utf8')));
+    expect(contents.sort()).toEqual([first, second].sort());
+  });
+
+  it('updates every file of a schema/ directory and backs up the whole directory', async () => {
+    const schemaDir = path.join(tmpDir, 'schema');
+    await fs.outputFile(path.join(schemaDir, 'todo.graphql'), 'type Todo @model {\n  id: ID!\n}\n');
+    await fs.outputFile(
+      path.join(schemaDir, 'nested', 'tag.graphql'),
+      'type Tag @model {\n  id: ID!\n  todos: [Todo] @manyToMany(relationName: "TodoTag")\n}\n',
+    );
+    await fs.outputFile(
+      path.join(schemaDir, 'nested', 'post.graphql'),
+      'type Post @model {\n  id: ID!\n  tags: [Tag] @manyToMany(relationName: "TodoTag")\n}\n',
+    );
+    await fs.outputFile(path.join(schemaDir, 'types.graphql'), 'type NotAModel {\n  id: ID!\n}\n');
+    await fs.outputFile(path.join(schemaDir, '.hidden'), 'not a schema');
 
     await preserveSyncFieldsOnDisable(tmpDir);
 
-    const backup = await fs.readFile(backupPath, 'utf8');
-    expect(backup).toBe('PREEXISTING BACKUP CONTENTS');
+    expect(hasAllSyncFields(await fs.readFile(path.join(schemaDir, 'todo.graphql'), 'utf8'), 'Todo')).toBe(true);
+    expect(hasAllSyncFields(await fs.readFile(path.join(schemaDir, 'nested', 'tag.graphql'), 'utf8'), 'Tag')).toBe(true);
+    expect(await fs.readFile(path.join(schemaDir, 'types.graphql'), 'utf8')).toBe('type NotAModel {\n  id: ID!\n}\n');
+    expect(await fs.readFile(path.join(schemaDir, '.hidden'), 'utf8')).toBe('not a schema');
+
+    const backups = await backupsIn(tmpDir, 'schema');
+    expect(backups).toHaveLength(1);
+    expect(await fs.readFile(path.join(tmpDir, backups[0], 'todo.graphql'), 'utf8')).toBe('type Todo @model {\n  id: ID!\n}\n');
+    expect(printedMessages(mockedPrinter.warn)).toContain('  - TodoTag (Post, Tag)');
   });
 
-  it('soft-fails when schema.graphql is missing (no throw)', async () => {
+  it('prefers schema.graphql over the schema/ directory, like the transformer', async () => {
+    await fs.writeFile(path.join(tmpDir, 'schema.graphql'), 'type Todo @model {\n  id: ID!\n}\n');
+    await fs.outputFile(path.join(tmpDir, 'schema', 'ignored.graphql'), 'type Ignored @model {\n  id: ID!\n}\n');
+
+    await preserveSyncFieldsOnDisable(tmpDir);
+
+    expect(await fs.readFile(path.join(tmpDir, 'schema', 'ignored.graphql'), 'utf8')).toBe('type Ignored @model {\n  id: ID!\n}\n');
+  });
+
+  it('changes nothing when one schema file fails to parse', async () => {
+    const schemaDir = path.join(tmpDir, 'schema');
+    await fs.outputFile(path.join(schemaDir, 'a.graphql'), 'type Todo @model {\n  id: ID!\n}\n');
+    await fs.outputFile(path.join(schemaDir, 'b.graphql'), 'type Broken @model {');
+
     await expect(preserveSyncFieldsOnDisable(tmpDir)).resolves.toBeUndefined();
-    expect(await fs.pathExists(path.join(tmpDir, SCHEMA_BACKUP_FILENAME))).toBe(false);
+
+    expect(await fs.readFile(path.join(schemaDir, 'a.graphql'), 'utf8')).toBe('type Todo @model {\n  id: ID!\n}\n');
+    expect(await backupsIn(tmpDir, 'schema')).toEqual([]);
+    expect(printedMessages(mockedPrinter.warn)).toContain('b.graphql');
   });
 
-  it('prints the full migration checklist to printer.warn and an injection summary to printer.info', async () => {
-    const schemaPath = path.join(tmpDir, 'schema.graphql');
-    await fs.writeFile(schemaPath, 'type Todo @model {\n  id: ID!\n}\n');
+  it('soft-fails when there is no schema (no throw)', async () => {
+    await expect(preserveSyncFieldsOnDisable(tmpDir)).resolves.toBeUndefined();
+    expect(await fs.readdir(tmpDir)).toEqual([]);
+    expect(printedMessages(mockedPrinter.warn)).toContain('Skipping sync field preservation');
+  });
+
+  it('prints the migration checklist with a single printer.warn call and an injection summary', async () => {
+    await fs.writeFile(path.join(tmpDir, 'schema.graphql'), 'type Todo @model {\n  id: ID!\n}\n');
 
     await preserveSyncFieldsOnDisable(tmpDir);
 
-    const warnMessages = mockedPrinter.warn.mock.calls.map((args) => String(args[0])).join('\n');
-    const infoMessages = mockedPrinter.info.mock.calls.map((args) => String(args[0])).join('\n');
-    expect(warnMessages).toContain('DataStore → AppSync migration checklist');
-    expect(warnMessages).toContain('delete<Model> mutations become HARD deletes');
-    expect(warnMessages).toContain('sync<Model> queries and observeQuery subscriptions no longer exist');
+    expect(mockedPrinter.warn).toHaveBeenCalledTimes(1);
+    const warnMessages = printedMessages(mockedPrinter.warn);
+    const infoMessages = printedMessages(mockedPrinter.info);
+    expect(warnMessages).toContain('DataStore to AppSync migration checklist');
+    expect(warnMessages).toContain('delete<Model> mutations become hard deletes');
+    expect(warnMessages).toContain('sync<Model> queries are no longer generated');
+    expect(warnMessages).toContain('If you enable conflict detection again later');
     expect(warnMessages).toContain(MIGRATION_GUIDE_URL);
-    expect(infoMessages).toContain('Injected _version');
-    expect(infoMessages).toContain('• Todo');
+    expect(infoMessages).toContain('Added _version: Int, _deleted: Boolean, _lastChangedAt: AWSTimestamp to 1 @model type:');
+    expect(infoMessages).toContain('  - Todo');
+    expect(infoMessages).toContain(SCHEMA_BACKUP_INFIX);
+    // eslint-disable-next-line no-control-regex
+    expect(`${warnMessages}${infoMessages}`).toMatch(/^[\x00-\x7F]*$/);
   });
 
-  it('prints the "no changes needed" info when every @model already has the fields', async () => {
-    const schemaPath = path.join(tmpDir, 'schema.graphql');
+  it('warns about sync fields with an incompatible type', async () => {
+    await fs.writeFile(path.join(tmpDir, 'schema.graphql'), 'type Todo @model {\n  id: ID!\n  _version: String\n}\n');
+
+    await preserveSyncFieldsOnDisable(tmpDir);
+
+    expect(printedMessages(mockedPrinter.warn)).toContain('  - Todo._version: String (expected Int)');
+  });
+
+  it('prints the "no changes needed" info and writes no backup when every @model already has the fields', async () => {
     await fs.writeFile(
-      schemaPath,
+      path.join(tmpDir, 'schema.graphql'),
       'type Todo @model {\n  id: ID!\n  _version: Int\n  _deleted: Boolean\n  _lastChangedAt: AWSTimestamp\n}\n',
     );
 
     await preserveSyncFieldsOnDisable(tmpDir);
 
-    const infoMessages = mockedPrinter.info.mock.calls.map((args) => String(args[0])).join('\n');
-    expect(infoMessages).toContain('already declare _version');
-    expect(await fs.pathExists(path.join(tmpDir, SCHEMA_BACKUP_FILENAME))).toBe(false);
+    expect(printedMessages(mockedPrinter.info)).toContain('already declare _version');
+    expect(await backupsIn(tmpDir, 'schema.graphql')).toEqual([]);
   });
 });

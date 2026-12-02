@@ -1,40 +1,44 @@
 import * as path from 'path';
 import * as fs from 'fs-extra';
 import { printer } from '@aws-amplify/amplify-prompts';
-import {
-  parse,
-  print,
-  visit,
-  DocumentNode,
-  ObjectTypeDefinitionNode,
-  FieldDefinitionNode,
-  DirectiveNode,
-  ArgumentNode,
-  StringValueNode,
-  Kind,
-} from 'graphql';
+import { parse, print, ArgumentNode, DirectiveNode, Kind, ObjectTypeDefinitionNode, StringValueNode, TypeNode } from 'graphql';
 import { gqlSchemaFilename } from '../aws-constants';
+import { SCHEMA_DIR_NAME } from '../../../graphql-transformer/constants';
 
-/** URL of the DataStore → AppSync migration guide, surfaced in warning messages. */
+/** URL of the DataStore to AppSync migration guide, surfaced in warning messages. */
 export const MIGRATION_GUIDE_URL = 'https://docs.amplify.aws/gen1/react/build-a-backend/more-features/datastore/migrate-from-datastore';
 
-/** Backup file written next to `schema.graphql` on the first disable. */
-export const SCHEMA_BACKUP_FILENAME = 'schema.graphql.pre-disable-backup';
+/**
+ * Infix of the timestamped backup written next to the schema before it is modified,
+ * e.g. `schema.graphql.pre-disable-backup-2026-01-01T00-00-00-000Z` or `schema.pre-disable-backup-<timestamp>/`.
+ */
+export const SCHEMA_BACKUP_INFIX = '.pre-disable-backup-';
 
-/** The three DataStore metadata field names, in the order AppSync emits them. */
+/** CLI flag that turns off sync field preservation for headless `amplify update api`. */
+export const SKIP_PRESERVE_SYNC_FIELDS_FLAG = 'skip-preserve-sync-fields';
+
 const SYNC_FIELD_NAMES = ['_version', '_deleted', '_lastChangedAt'] as const;
 
-/** Scalar type for each sync field. */
-const SYNC_FIELD_TYPES: Record<(typeof SYNC_FIELD_NAMES)[number], string> = {
+type SyncFieldName = (typeof SYNC_FIELD_NAMES)[number];
+
+const SYNC_FIELD_TYPES: Record<SyncFieldName, string> = {
   _version: 'Int',
   _deleted: 'Boolean',
   _lastChangedAt: 'AWSTimestamp',
 };
 
 /** A `@manyToMany` relation; `relationName` also names the synthesized join type. */
-interface ManyToManyRelation {
+export interface ManyToManyRelation {
   relationName: string;
   sourceModels: string[];
+}
+
+/** A `@model` field that uses a sync field name with a type the transformer would not emit. */
+export interface SyncFieldTypeMismatch {
+  modelName: string;
+  fieldName: string;
+  expectedType: string;
+  actualType: string;
 }
 
 /** Result of {@link injectSyncFields}. */
@@ -42,179 +46,278 @@ export interface InjectSyncFieldsResult {
   updated: string;
   modifiedModels: string[];
   manyToManyRelations: ManyToManyRelation[];
+  typeMismatches: SyncFieldTypeMismatch[];
 }
 
-/** Read `relationName` from a `@manyToMany(relationName: "Foo")` directive. */
+interface TextInsertion {
+  offset: number;
+  text: string;
+}
+
+const MIGRATION_CHECKLIST = [
+  'DataStore to AppSync migration checklist',
+  'Disabling conflict detection is a breaking change for any client code that uses DataStore.',
+  '- delete<Model> mutations become hard deletes: the DynamoDB item is removed instead of being marked _deleted: true.',
+  '- Items that DataStore already soft-deleted stay in DynamoDB with _deleted: true. The _ttl based expiry of these',
+  '  tombstones is turned off together with conflict detection, so filter them out in your app or delete them once.',
+  '- _version is now a regular field. AppSync no longer increments it or uses it to detect conflicts.',
+  '- sync<Model> queries are no longer generated, so DataStore cannot sync anymore. Use list<Model> queries and',
+  '  onCreate<Model> / onUpdate<Model> / onDelete<Model> subscriptions instead.',
+  '- If you enable conflict detection again later, remove _version, _deleted and _lastChangedAt from your schema',
+  '  first. The transformer adds these fields itself and fails if they are already declared.',
+  `Migration guide: ${MIGRATION_GUIDE_URL}`,
+].join('\n');
+
+const isModelType = (node: ObjectTypeDefinitionNode): boolean => (node.directives ?? []).some((d) => d.name.value === 'model');
+
 const getRelationName = (directive: DirectiveNode): string | undefined => {
   const relArg = (directive.arguments ?? []).find((a: ArgumentNode) => a.name.value === 'relationName');
   if (!relArg || relArg.value.kind !== Kind.STRING) return undefined;
   return (relArg.value as StringValueNode).value;
 };
 
-/** Build a synthetic AST node for one sync field. */
-const buildSyncFieldNode = (fieldName: (typeof SYNC_FIELD_NAMES)[number]): FieldDefinitionNode => ({
-  kind: Kind.FIELD_DEFINITION,
-  name: { kind: Kind.NAME, value: fieldName },
-  type: {
-    kind: Kind.NAMED_TYPE,
-    name: { kind: Kind.NAME, value: SYNC_FIELD_TYPES[fieldName] },
-  },
-  directives: [],
-});
-
-/**
- * Inject `_version`, `_deleted`, `_lastChangedAt` into every `@model` that
- * doesn't already declare them. Idempotent. `@manyToMany` relations are
- * recorded but not touched — their synthesized join types live outside the
- * user schema.
- */
-export const injectSyncFields = (schemaText: string): InjectSyncFieldsResult => {
-  const ast: DocumentNode = parse(schemaText, { noLocation: true });
-  const modifiedModels: string[] = [];
-  const relationsByName = new Map<string, Set<string>>();
-
-  const rewritten = visit(ast, {
-    ObjectTypeDefinition: {
-      leave: (node: ObjectTypeDefinitionNode): ObjectTypeDefinitionNode | undefined => {
-        const isModel = (node.directives ?? []).some((d: DirectiveNode) => d.name.value === 'model');
-        if (!isModel) return undefined;
-
-        for (const field of node.fields ?? []) {
-          for (const directive of field.directives ?? []) {
-            if (directive.name.value !== 'manyToMany') continue;
-            const relationName = getRelationName(directive);
-            if (!relationName) continue;
-            let sources = relationsByName.get(relationName);
-            if (!sources) {
-              sources = new Set<string>();
-              relationsByName.set(relationName, sources);
-            }
-            sources.add(node.name.value);
-          }
-        }
-
-        const existingFieldNames = new Set((node.fields ?? []).map((f) => f.name.value));
-        const toAdd: FieldDefinitionNode[] = SYNC_FIELD_NAMES.filter((fieldName) => !existingFieldNames.has(fieldName)).map(
-          buildSyncFieldNode,
-        );
-
-        if (toAdd.length === 0) return undefined;
-
-        modifiedModels.push(node.name.value);
-        return {
-          ...node,
-          fields: [...(node.fields ?? []), ...toAdd],
-        };
-      },
-    },
-  }) as DocumentNode;
-
-  const manyToManyRelations: ManyToManyRelation[] = Array.from(relationsByName.entries())
-    .map(([relationName, sources]) => ({
-      relationName,
-      sourceModels: Array.from(sources).sort(),
-    }))
-    .sort((a, b) => a.relationName.localeCompare(b.relationName));
-
-  return { updated: print(rewritten), modifiedModels, manyToManyRelations };
+const isCompatibleSyncFieldType = (type: TypeNode, expectedName: string): boolean => {
+  const inner = type.kind === Kind.NON_NULL_TYPE ? type.type : type;
+  return inner.kind === Kind.NAMED_TYPE && inner.name.value === expectedName;
 };
 
-/** Emit the per-model injection summary on `printer.info`. */
-const printInjectionSummary = (modifiedModels: string[]): void => {
+const addRelationSources = (relationsByName: Map<string, Set<string>>, relationName: string, sourceModels: string[]): void => {
+  const sources = relationsByName.get(relationName) ?? new Set<string>();
+  sourceModels.forEach((m) => sources.add(m));
+  relationsByName.set(relationName, sources);
+};
+
+const toSortedRelations = (relationsByName: Map<string, Set<string>>): ManyToManyRelation[] =>
+  Array.from(relationsByName.entries())
+    .map(([relationName, sources]) => ({ relationName, sourceModels: Array.from(sources).sort() }))
+    .sort((a, b) => a.relationName.localeCompare(b.relationName));
+
+const lineStartOf = (text: string, offset: number): number => text.lastIndexOf('\n', offset - 1) + 1;
+
+const buildInsertion = (schemaText: string, node: ObjectTypeDefinitionNode, missing: SyncFieldName[]): TextInsertion => {
+  const eol = schemaText.includes('\r\n') ? '\r\n' : '\n';
+  const fieldDefinitions = missing.map((fieldName) => `${fieldName}: ${SYNC_FIELD_TYPES[fieldName]}`);
+  const fields = node.fields ?? [];
+  if (!node.loc || fields.some((f) => !f.loc)) {
+    throw new Error(`missing source location for type ${node.name.value}`);
+  }
+
+  if (fields.length === 0) {
+    return { offset: node.loc.end, text: ` {${eol}${fieldDefinitions.map((f) => `  ${f}${eol}`).join('')}}` };
+  }
+
+  const closingBrace = node.loc.end - 1;
+  if (schemaText[closingBrace] !== '}') {
+    throw new Error(`could not locate the closing brace of type ${node.name.value}`);
+  }
+
+  const lastField = fields[fields.length - 1];
+  const lastFieldPrefix = schemaText.slice(lineStartOf(schemaText, lastField.loc.start), lastField.loc.start);
+  const indent = /^[ \t]*$/.test(lastFieldPrefix) ? lastFieldPrefix : '  ';
+
+  const braceLineStart = lineStartOf(schemaText, closingBrace);
+  const braceOnOwnLine = braceLineStart > lastField.loc.end && /^[ \t]*$/.test(schemaText.slice(braceLineStart, closingBrace));
+  if (braceOnOwnLine) {
+    return { offset: braceLineStart, text: fieldDefinitions.map((f) => `${indent}${f}${eol}`).join('') };
+  }
+
+  const separator = /\s/.test(schemaText[closingBrace - 1]) ? '' : ' ';
+  return { offset: closingBrace, text: `${separator}${fieldDefinitions.join(' ')} ` };
+};
+
+/**
+ * Add `_version: Int`, `_deleted: Boolean` and `_lastChangedAt: AWSTimestamp` to every `@model` type that does not
+ * declare them yet. The fields are inserted as text at the end of each type body, so the rest of the schema
+ * (comments, formatting, ordering) is left untouched. Idempotent.
+ *
+ * Fields that already use a sync field name with an incompatible type are left alone and reported in
+ * `typeMismatches`. `@manyToMany` relations are reported in `manyToManyRelations`, because their join types are
+ * synthesized by the transformer and cannot be changed in the user schema.
+ *
+ * @throws if `schemaText` is not valid GraphQL SDL.
+ */
+export const injectSyncFields = (schemaText: string): InjectSyncFieldsResult => {
+  const ast = parse(schemaText);
+  const modifiedModels: string[] = [];
+  const typeMismatches: SyncFieldTypeMismatch[] = [];
+  const insertions: TextInsertion[] = [];
+  const relationsByName = new Map<string, Set<string>>();
+
+  for (const definition of ast.definitions) {
+    if (definition.kind !== Kind.OBJECT_TYPE_DEFINITION || !isModelType(definition)) continue;
+    const modelName = definition.name.value;
+    const fields = definition.fields ?? [];
+
+    for (const field of fields) {
+      for (const directive of field.directives ?? []) {
+        if (directive.name.value !== 'manyToMany') continue;
+        const relationName = getRelationName(directive);
+        if (relationName) addRelationSources(relationsByName, relationName, [modelName]);
+      }
+    }
+
+    const missing: SyncFieldName[] = [];
+    for (const fieldName of SYNC_FIELD_NAMES) {
+      const existing = fields.find((f) => f.name.value === fieldName);
+      if (!existing) {
+        missing.push(fieldName);
+      } else if (!isCompatibleSyncFieldType(existing.type, SYNC_FIELD_TYPES[fieldName])) {
+        typeMismatches.push({ modelName, fieldName, expectedType: SYNC_FIELD_TYPES[fieldName], actualType: print(existing.type) });
+      }
+    }
+
+    if (missing.length > 0) {
+      insertions.push(buildInsertion(schemaText, definition, missing));
+      modifiedModels.push(modelName);
+    }
+  }
+
+  const updated = insertions
+    .sort((a, b) => b.offset - a.offset)
+    .reduce((text, { offset, text: inserted }) => text.slice(0, offset) + inserted + text.slice(offset), schemaText);
+
+  return { updated, modifiedModels, manyToManyRelations: toSortedRelations(relationsByName), typeMismatches };
+};
+
+interface SchemaSource {
+  /** `schema.graphql` or the `schema` directory, relative to the resource directory. */
+  rootName: string;
+  files: string[];
+}
+
+const listSchemaDirectoryFiles = async (directory: string): Promise<string[]> => {
+  const files: string[] = [];
+  for (const entry of (await fs.readdir(directory)).sort()) {
+    if (entry.startsWith('.')) continue;
+    const fullPath = path.join(directory, entry);
+    const stats = await fs.lstat(fullPath);
+    if (stats.isDirectory()) {
+      files.push(...(await listSchemaDirectoryFiles(fullPath)));
+    } else if (stats.isFile()) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+};
+
+/** Mirrors the transformer's schema lookup: `schema.graphql` wins, otherwise every file in `schema/` is read. */
+const findSchemaSource = async (resourceDir: string): Promise<SchemaSource | undefined> => {
+  const schemaFile = path.join(resourceDir, gqlSchemaFilename);
+  if (await fs.pathExists(schemaFile)) {
+    return { rootName: gqlSchemaFilename, files: [schemaFile] };
+  }
+  const schemaDir = path.join(resourceDir, SCHEMA_DIR_NAME);
+  if (await fs.pathExists(schemaDir)) {
+    return { rootName: SCHEMA_DIR_NAME, files: await listSchemaDirectoryFiles(schemaDir) };
+  }
+  return undefined;
+};
+
+const backupSchema = async (resourceDir: string, rootName: string): Promise<string> => {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const base = path.join(resourceDir, `${rootName}${SCHEMA_BACKUP_INFIX}${stamp}`);
+  let backupPath = base;
+  for (let i = 1; await fs.pathExists(backupPath); i++) {
+    backupPath = `${base}-${i}`;
+  }
+  await fs.copy(path.join(resourceDir, rootName), backupPath);
+  return backupPath;
+};
+
+const printInjectionSummary = (modifiedModels: string[], backupPath: string | undefined): void => {
   if (modifiedModels.length === 0) {
-    printer.info('All @model types already declare _version / _deleted / _lastChangedAt — no schema changes needed.');
+    printer.info('All @model types already declare _version, _deleted and _lastChangedAt. No schema changes needed.');
     return;
   }
   const plural = modifiedModels.length === 1 ? '' : 's';
   printer.info(
-    `Injected _version: Int, _deleted: Boolean, _lastChangedAt: AWSTimestamp into ${modifiedModels.length} @model type${plural}:`,
+    [
+      `Added _version: Int, _deleted: Boolean, _lastChangedAt: AWSTimestamp to ${modifiedModels.length} @model type${plural}:`,
+      ...modifiedModels.map((name) => `  - ${name}`),
+      `Backup of the previous schema: ${backupPath}`,
+    ].join('\n'),
   );
-  for (const name of modifiedModels) {
-    printer.info(`  • ${name}`);
-  }
 };
 
-/** Emit the full DataStore → AppSync migration checklist on `printer.warn`. */
-const printMigrationChecklist = (manyToManyRelations: ManyToManyRelation[]): void => {
-  printer.warn('');
-  printer.warn('⚠  DataStore → AppSync migration checklist');
-  printer.warn('   Disabling conflict detection is a breaking change for any code using DataStore.*.');
-  printer.warn('');
+const printTypeMismatches = (typeMismatches: SyncFieldTypeMismatch[]): void => {
+  if (typeMismatches.length === 0) return;
+  printer.warn(
+    [
+      'These fields use a DataStore sync field name with a type DataStore clients do not expect. They were left unchanged:',
+      ...typeMismatches.map((m) => `  - ${m.modelName}.${m.fieldName}: ${m.actualType} (expected ${m.expectedType})`),
+    ].join('\n'),
+  );
+};
 
-  if (manyToManyRelations.length > 0) {
-    printer.warn('   @manyToMany relations detected — the synthesized join types stay unchanged:');
-    for (const rel of manyToManyRelations) {
-      printer.warn(`     • ${rel.relationName}  (from ${rel.sourceModels.join(' ↔ ')})`);
-    }
-    printer.warn('   These join types are synthesized by the transformer and are NOT in your schema.graphql,');
-    printer.warn('   so the sync-field injection above cannot reach them. Practical impact:');
-    printer.warn('     • If your app never queries the join table directly (typical), no code change is needed.');
-    printer.warn('     • Any rows in those join tables that were soft-deleted by DataStore (_deleted: true) will');
-    printer.warn('       remain in DynamoDB as orphan tombstones. Run a one-time cleanup scan over the join');
-    printer.warn('       tables (DynamoDB: Scan + DeleteItem where _deleted == true) if this bothers you.');
-    printer.warn('');
-  }
-
-  printer.warn('   Runtime behaviour changes you must handle in your app:');
-  printer.warn('     • delete<Model> mutations become HARD deletes (the DynamoDB row is removed).');
-  printer.warn('       - Any UI that still treats _deleted: true as a soft-delete/tombstone will silently break.');
-  printer.warn('       - If your app lists records with `.filter(_deleted !== true)`, you can just remove the filter.');
-  printer.warn('       - If your app uses soft-delete as a "trash bin" UX, migrate to a custom mutation or add');
-  printer.warn('         an explicit `deletedAt: AWSDateTime` field and hide deleted rows in the client.');
-  printer.warn('     • _version is now a regular user field, NOT auto-incremented by AppSync resolvers.');
-  printer.warn('       - Values you write in mutation inputs round-trip through DynamoDB, but have no concurrency');
-  printer.warn('         semantics anymore — stale _version no longer triggers conflict handlers.');
-  printer.warn('     • sync<Model> queries and observeQuery subscriptions no longer exist.');
-  printer.warn('       Migrate to list<Model> + onCreate<Model>/onUpdate<Model>/onDelete<Model> subscriptions.');
-  printer.warn('');
-  printer.warn(`   Migration guide: ${MIGRATION_GUIDE_URL}`);
-  printer.warn('');
+const printManyToManyNote = (manyToManyRelations: ManyToManyRelation[]): void => {
+  if (manyToManyRelations.length === 0) return;
+  printer.warn(
+    [
+      '@manyToMany join types are generated by the transformer, so their sync fields cannot be kept in your schema:',
+      ...manyToManyRelations.map((rel) => `  - ${rel.relationName} (${rel.sourceModels.join(', ')})`),
+      'Join items that DataStore soft-deleted (_deleted: true) stay in the join tables and are still returned by the',
+      'relation fields, but without a _deleted field clients can no longer tell them apart from live connections.',
+      'Delete those items with a one-time cleanup (DynamoDB Scan + DeleteItem where _deleted = true).',
+    ].join('\n'),
+  );
 };
 
 /**
- * Rewrite `<resourceDir>/schema.graphql` to keep the three sync fields,
- * write a one-time backup, and emit the migration checklist. Soft-fails on
- * I/O or parse errors so the walkthrough doesn't crash mid-disable.
+ * Keep `_version`, `_deleted` and `_lastChangedAt` on every `@model` in the API schema (`schema.graphql`, or every
+ * file of the `schema/` directory) when conflict detection is disabled, so existing clients that send or read these
+ * fields keep working. Writes a timestamped backup of the schema before changing it and prints the migration
+ * checklist. Soft-fails (warns and leaves the schema untouched) on I/O or parse errors.
  */
 export const preserveSyncFieldsOnDisable = async (resourceDir: string): Promise<void> => {
-  const schemaPath = path.join(resourceDir, gqlSchemaFilename);
-  if (!(await fs.pathExists(schemaPath))) {
+  const source = await findSchemaSource(resourceDir);
+  if (!source) {
     printer.warn(
-      `preserveSyncFields: no schema.graphql at ${schemaPath} — skipping metadata field injection. ` +
-        'If you use the split schema/ directory layout you will need to add _version/_deleted/_lastChangedAt manually.',
+      `No ${gqlSchemaFilename} or ${SCHEMA_DIR_NAME}/ directory found in ${resourceDir}. ` +
+        'Skipping sync field preservation, add _version, _deleted and _lastChangedAt manually if your clients need them.',
     );
     return;
   }
 
-  let original: string;
-  try {
-    original = (await fs.readFile(schemaPath)).toString();
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    printer.warn(`preserveSyncFields: failed to read ${schemaPath}: ${msg}. Skipping injection.`);
-    return;
-  }
-
-  let result: InjectSyncFieldsResult;
-  try {
-    result = injectSyncFields(original);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    printer.warn(
-      `preserveSyncFields: schema.graphql failed to parse (${msg}). ` +
-        'Skipping injection — please add _version/_deleted/_lastChangedAt manually.',
-    );
-    return;
-  }
-
-  if (result.modifiedModels.length > 0) {
-    const backupPath = path.join(resourceDir, SCHEMA_BACKUP_FILENAME);
-    if (!(await fs.pathExists(backupPath))) {
-      await fs.writeFile(backupPath, original);
+  const results: { file: string; result: InjectSyncFieldsResult }[] = [];
+  for (const file of source.files) {
+    try {
+      const original = (await fs.readFile(file)).toString();
+      results.push({ file, result: injectSyncFields(original) });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      printer.warn(
+        `Could not process ${file} (${msg}). Skipping sync field preservation, ` +
+          'add _version, _deleted and _lastChangedAt manually if your clients need them.',
+      );
+      return;
     }
-    await fs.writeFile(schemaPath, result.updated);
   }
 
-  printInjectionSummary(result.modifiedModels);
-  printMigrationChecklist(result.manyToManyRelations);
+  const changed = results.filter(({ result }) => result.modifiedModels.length > 0);
+  let backupPath: string | undefined;
+  try {
+    if (changed.length > 0) {
+      backupPath = await backupSchema(resourceDir, source.rootName);
+      for (const { file, result } of changed) {
+        await fs.writeFile(file, result.updated);
+      }
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    printer.warn(`Could not write the updated schema (${msg}). ${backupPath ? `A backup is at ${backupPath}.` : ''}`.trim());
+    return;
+  }
+
+  const relationsByName = new Map<string, Set<string>>();
+  for (const rel of results.flatMap(({ result }) => result.manyToManyRelations)) {
+    addRelationSources(relationsByName, rel.relationName, rel.sourceModels);
+  }
+
+  printInjectionSummary(
+    results.flatMap(({ result }) => result.modifiedModels),
+    backupPath,
+  );
+  printTypeMismatches(results.flatMap(({ result }) => result.typeMismatches));
+  printManyToManyNote(toSortedRelations(relationsByName));
+  printer.warn(MIGRATION_CHECKLIST);
 };
