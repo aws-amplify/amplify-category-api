@@ -157,7 +157,7 @@ describe('Migration table import validation', () => {
           });
         };
       `,
-      ['SSEDescription does not match the expected value.\nImported Value: undefined\nExpected: {"SSEType":"KMS","Status":"ENABLED"}'],
+      ['SSEDescription does not match the expected value.\nImported Value: undefined\nExpected: {"SSEType":"KMS"}'],
     ],
     [
       'deletionProtectionEnabled',

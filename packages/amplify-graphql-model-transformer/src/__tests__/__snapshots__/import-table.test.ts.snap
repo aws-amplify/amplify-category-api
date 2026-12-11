@@ -54,7 +54,6 @@ Object {
   },
   "SSEDescription": Object {
     "SSEType": "KMS",
-    "Status": "ENABLED",
   },
   "StreamSpecification": Object {
     "StreamEnabled": true,
