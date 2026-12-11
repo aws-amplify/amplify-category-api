@@ -1,4 +1,10 @@
-import { TableDescription, AttributeDefinition, KeySchemaElement, GlobalSecondaryIndex } from '@aws-sdk/client-dynamodb';
+import {
+  CreateTableCommandInput,
+  TableDescription,
+  AttributeDefinition,
+  KeySchemaElement,
+  GlobalSecondaryIndex,
+} from '@aws-sdk/client-dynamodb';
 import {
   getExpectedTableProperties,
   getImportedTableComparisonProperties,
@@ -462,6 +468,27 @@ describe('import-table', () => {
         };
         const expected: TableComparisonProperties = {
           DeletionProtectionEnabled: true,
+        };
+
+        expect(() => validateImportedTableProperties(getImportedTableComparisonProperties(actual), expected)).not.toThrow();
+      });
+
+      test('KMS encrypted table when SSE is enabled in the create table input', () => {
+        const actual: TableDescription = {
+          SSEDescription: {
+            SSEType: 'KMS',
+            Status: 'ENABLED',
+            KMSMasterKeyArn: 'arn:aws:kms:us-east-1:123456789012:key/mock-key',
+          },
+        };
+        const createTableInput: CreateTableCommandInput = {
+          TableName: 'mockTable',
+          AttributeDefinitions: [{ AttributeName: 'id', AttributeType: 'S' }],
+          KeySchema: [{ AttributeName: 'id', KeyType: 'HASH' }],
+          SSESpecification: { Enabled: true },
+        };
+        const expected: TableComparisonProperties = {
+          SSEDescription: getExpectedTableProperties(createTableInput).SSEDescription,
         };
 
         expect(() => validateImportedTableProperties(getImportedTableComparisonProperties(actual), expected)).not.toThrow();

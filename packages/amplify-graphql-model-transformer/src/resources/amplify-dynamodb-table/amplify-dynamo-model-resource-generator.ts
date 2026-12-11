@@ -213,7 +213,7 @@ export class AmplifyDynamoModelResourceGenerator extends DynamoModelResourceGene
       partitionKey,
       ...(sortKey ? { sortKey } : undefined),
       stream: StreamViewType.NEW_AND_OLD_IMAGES,
-      encryption: TableEncryption.DEFAULT,
+      encryption: isTableImported && strategy.sseEnabled ? TableEncryption.AWS_MANAGED : TableEncryption.DEFAULT,
       removalPolicy,
       deletionProtection: isTableImported,
       ...(context.isProjectUsingDataStore() ? { timeToLiveAttribute: '_ttl' } : undefined),
