@@ -225,6 +225,7 @@ export interface ImportedAmplifyDynamoDbModelDataSourceStrategy {
     readonly dbType: 'DYNAMODB';
     // (undocumented)
     readonly provisionStrategy: 'IMPORTED_AMPLIFY_TABLE';
+    // (undocumented)
     readonly sseEnabled?: boolean;
     // (undocumented)
     readonly tableName: string;
