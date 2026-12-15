@@ -9,6 +9,7 @@ import {
   removeTransformConfigValue,
   amplifyPushUpdate,
   addApiWithoutSchema,
+  addSearchableEncryptionOverride,
   updateApiSchema,
   getProjectMeta,
   createNewProjectDir,
@@ -44,6 +45,7 @@ describe('searchable deployment when previous deployed state had node to node en
 
     await addApiWithoutSchema(projRoot, { apiName: projectName });
     updateApiSchema(projRoot, projectName, v2Schema);
+    await addSearchableEncryptionOverride(projRoot, projectName);
 
     const searchableStackPath = path.join(projRoot, 'amplify', 'backend', 'api', projectName, 'build', 'stacks', 'SearchableStack.json');
 

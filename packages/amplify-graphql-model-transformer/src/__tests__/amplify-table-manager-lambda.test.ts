@@ -821,6 +821,23 @@ describe('Custom Resource Lambda Tests', () => {
         nextUpdate = getSseUpdate(currentState, endState);
         expect(nextUpdate).toMatchSnapshot();
       });
+      it('should not change the key of an encrypted table when SSE is enabled without a key type', () => {
+        currentState = {
+          ...currentStateBase,
+          SSEDescription: {
+            Status: 'ENABLED',
+            SSEType: 'KMS',
+            KMSMasterKeyArn: 'arn:aws:kms:us-east-1:123456789012:key/mock-customer-key',
+          },
+        };
+        endState = {
+          ...baseTableDef,
+          sseSpecification: {
+            sseEnabled: true,
+          },
+        };
+        expect(getSseUpdate(currentState, endState)).toBeUndefined();
+      });
       it('should compute the difference correctly when SSE type is changed', () => {
         currentState = {
           ...currentStateBase,
