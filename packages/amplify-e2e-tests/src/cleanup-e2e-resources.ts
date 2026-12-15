@@ -133,6 +133,10 @@ type IamPolicyInfo = {
 type AppSyncApiInfo = {
   name: string;
   apiId: string;
+  /**
+   * CloudFormation reports an AppSync API by its ARN, not its id, so the ARN is what identifies a stack-owned API.
+   */
+  arn: string;
   region: string;
 };
 
@@ -258,7 +262,7 @@ const listStaleTestBuckets = async (account: AWSAccountInfo): Promise<Bucket[]> 
     const listBucketResponse = await s3Client.send(new ListBucketsCommand({}));
     return (listBucketResponse.Buckets ?? []).filter(testBucketStalenessFilter);
   } catch (e) {
-    logRegionSkip(`Listing S3 buckets for account ${account.accountId}`, e);
+    skipOrDefer(`Listing S3 buckets for account ${account.accountId}`, e);
     return [];
   }
 };
@@ -285,7 +289,7 @@ export const getOrphanS3TestBuckets = async (account: AWSAccountInfo): Promise<S
       } catch (e) {
         // Resolving the region talks to the bucket's own region, so an unreachable region fails only this
         // bucket. Skip it instead of rejecting the Promise.all and aborting cleanup for every account.
-        logRegionSkip(`Resolving the region of bucket ${staleBucket.Name} for account ${account.accountId}`, e);
+        skipOrDefer(`Resolving the region of bucket ${staleBucket.Name} for account ${account.accountId}`, e);
         return undefined;
       }
     }),
@@ -303,17 +307,18 @@ export const getOrphanS3TestBuckets = async (account: AWSAccountInfo): Promise<S
  */
 const skippableRegionErrorNames = new Set(['InvalidClientTokenId', 'UnrecognizedClientException']);
 const connectivityErrorCodes = new Set(['ETIMEDOUT', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED']);
-export const isUnreachableRegionError = (e: any): boolean => {
+export const isConnectivityError = (e: any): boolean => {
   const code = e?.code ?? e?.$metadata?.code;
-  const name = e?.name;
   return (
-    (typeof name === 'string' && skippableRegionErrorNames.has(name)) ||
     (typeof code === 'string' && connectivityErrorCodes.has(code)) ||
-    name === 'TimeoutError' ||
+    e?.name === 'TimeoutError' ||
     // The SDK surfaces some socket timeouts only in the message, with no code/name to key on.
     /ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(String(e?.message ?? ''))
   );
 };
+
+export const isUnreachableRegionError = (e: any): boolean =>
+  (typeof e?.name === 'string' && skippableRegionErrorNames.has(e.name)) || isConnectivityError(e);
 
 /**
  * Log a skipped region-level discovery failure. `code` is read before `name` on purpose: a socket-level failure
@@ -324,6 +329,70 @@ export const isUnreachableRegionError = (e: any): boolean => {
 const logRegionSkip = (scope: string, e: any): void => {
   console.log(`(opt-in region failure) ${scope} failed with error with code ${e?.code ?? e?.name}. Skipping.`, e);
 };
+
+/**
+ * Failures that are not a region being unreachable (a missing permission, throttling, a bug) must not abort the sweep of
+ * the remaining accounts, but they must not let the run end green either: a sweep that silently does nothing lets
+ * resources pile up again. They are remembered here and reported as one failure once every account has been processed.
+ */
+const deferredFailures: string[] = [];
+export const getDeferredFailures = (): string[] => [...deferredFailures];
+export const resetDeferredFailures = (): void => {
+  deferredFailures.length = 0;
+};
+
+/**
+ * Called once every account has been processed: fail the run if any step was skipped for a reason other than an
+ * unreachable region, so a sweep that did nothing cannot end green.
+ */
+export const failIfAnyFailureWasDeferred = (): void => {
+  if (deferredFailures.length > 0) {
+    throw new Error(
+      `Cleanup finished, but ${deferredFailures.length} step(s) were skipped because of failures that are not an unreachable region:\n` +
+        deferredFailures.map((failure) => `  - ${failure}`).join('\n'),
+    );
+  }
+};
+
+/**
+ * Skip a failure that only means "this region is unreachable"; remember any other failure so the run fails at the end.
+ */
+const skipOrDefer = (scope: string, e: any): void => {
+  if (isUnreachableRegionError(e)) {
+    logRegionSkip(scope, e);
+    return;
+  }
+  const detail = `${scope} failed with ${e?.code ?? e?.name}: ${e?.message ?? 'no message'}`;
+  console.error(`${detail}. Continuing with the remaining resources; the run will fail once every account has been processed.`, e);
+  deferredFailures.push(detail);
+};
+
+/**
+ * Drop every resource that a CloudFormation stack still owns. When the set of stack-owned resources could not be built
+ * completely (a region went unreachable while it was listed), no resource can be proven orphaned, so none is returned.
+ */
+export const filterUnmanagedResources = <T>(
+  resources: T[],
+  cfnManaged: Set<string>,
+  cfnManagedComplete: boolean,
+  resourceType: string,
+  getId: (resource: T) => string,
+): T[] => {
+  if (!cfnManagedComplete) {
+    return [];
+  }
+  return resources.filter((resource) => !cfnManaged.has(resourceId(resourceType, getId(resource))));
+};
+
+/**
+ * Drop the AppSync APIs a stack owns. CloudFormation identifies an AppSync API by its ARN, not by its id, so the ARN is
+ * the only key that can match the stack-owned set.
+ */
+export const filterUnmanagedAppSyncApis = (
+  apis: AppSyncApiInfo[],
+  cfnManaged: Set<string>,
+  cfnManagedComplete: boolean,
+): AppSyncApiInfo[] => filterUnmanagedResources(apis, cfnManaged, cfnManagedComplete, 'AWS::AppSync::GraphQLApi', (api) => api.arn);
 
 /**
  * Get all iam roles in the account, and filter down to the ones we consider stale.
@@ -342,14 +411,21 @@ const getOrphanTestIamRoles = async (account: AWSAccountInfo): Promise<IamRoleIn
  * thousands, so paginate fully (with throttle-aware retry) rather than reading only the first page.
  */
 export const getOrphanTestIamPolicies = async (account: AWSAccountInfo): Promise<IamPolicyInfo[]> => {
-  const iamClient = new IAMClient({ credentials: account.credentials });
-  const policies = await paginate<Policy>(async (token) => {
-    // Scope: 'Local' = customer-managed only (never AWS-managed); OnlyAttached: false so we can find the orphans.
-    const response = await iamClient.send(new ListPoliciesCommand({ Scope: 'Local', OnlyAttached: false, Marker: token }));
-    return { nextPage: response.Marker, items: response.Policies };
-  });
-  const stalePolicies = policies.filter(testPolicyStalenessFilter);
-  return stalePolicies.map((it) => ({ name: it.PolicyName, arn: it.Arn }));
+  try {
+    const iamClient = new IAMClient({ credentials: account.credentials });
+    const policies = await paginate<Policy>(async (token) => {
+      // Scope: 'Local' = customer-managed only (never AWS-managed); OnlyAttached: false so we can find the orphans.
+      const response = await iamClient.send(new ListPoliciesCommand({ Scope: 'Local', OnlyAttached: false, Marker: token }));
+      return { nextPage: response.Marker, items: response.Policies };
+    });
+    const stalePolicies = policies.filter(testPolicyStalenessFilter);
+    return stalePolicies.map((it) => ({ name: it.PolicyName, arn: it.Arn }));
+  } catch (e) {
+    // This sweep is new, so the cleanup role may not be allowed to list policies yet. That must not abort the sweep
+    // of the other resources in every account, but it must be reported when the run ends.
+    skipOrDefer(`Listing IAM policies for account ${account.accountId}`, e);
+    return [];
+  }
 };
 
 /**
@@ -365,8 +441,9 @@ export const getOrphanTestAppSyncApis = async (account: AWSAccountInfo, region: 
       const response = await appSyncClient.send(new ListGraphqlApisCommand({ maxResults: 25, nextToken: token }));
       return { nextPage: response.nextToken, items: response.graphqlApis };
     });
-    const staleApis = apis.filter(testAppSyncApiStalenessFilter);
-    return staleApis.map((api) => ({ name: api.name, apiId: api.apiId, region }));
+    // An API without an ARN cannot be matched against the stack-owned set, so it is never a deletion candidate.
+    const staleApis = apis.filter(testAppSyncApiStalenessFilter).filter((api) => !!api.arn);
+    return staleApis.map((api) => ({ name: api.name, apiId: api.apiId, arn: api.arn, region }));
   } catch (e) {
     if (isUnreachableRegionError(e)) {
       // Do not fail the cleanup: an opt-in region the account is not enrolled in, or a region that is unreachable
@@ -374,8 +451,10 @@ export const getOrphanTestAppSyncApis = async (account: AWSAccountInfo, region: 
       logRegionSkip(`Listing AppSync APIs for account ${account.accountId}-${region}`, e);
       return [];
     } else {
-      console.log('Irrecoverable error in getOrphanTestAppSyncApis', JSON.stringify(e));
-      throw e;
+      // This sweep is new, so a missing permission is likely. Report it when the run ends instead of aborting every
+      // account's cleanup now.
+      skipOrDefer(`Listing AppSync APIs for account ${account.accountId}-${region}`, e);
+      return [];
     }
   }
 };
@@ -532,17 +611,20 @@ const listStackResources = async (client: CloudFormationClient, stackName: strin
   });
 };
 
+const listStacksUnguarded = async (client: CloudFormationClient, stackStatusFilter: StackStatus[] | undefined): Promise<StackSummary[]> =>
+  paginate(async (token) => {
+    const response = await client.send(
+      new ListStacksCommand({
+        NextToken: token,
+        StackStatusFilter: stackStatusFilter,
+      }),
+    );
+    return { token: response.NextToken, items: response.StackSummaries };
+  });
+
 const listStacks = async (client: CloudFormationClient, stackStatusFilter: StackStatus[] | undefined): Promise<StackSummary[]> => {
   try {
-    return await paginate(async (token) => {
-      const response = await client.send(
-        new ListStacksCommand({
-          NextToken: token,
-          StackStatusFilter: stackStatusFilter,
-        }),
-      );
-      return { token: response.NextToken, items: response.StackSummaries };
-    });
+    return await listStacksUnguarded(client, stackStatusFilter);
   } catch (e: any) {
     if (isUnreachableRegionError(e)) {
       logRegionSkip('Listing stacks', e);
@@ -573,12 +655,25 @@ const getStacks = async (account: AWSAccountInfo, region: string): Promise<Stack
   return results;
 };
 
+export type CfnManagedResources = {
+  /**
+   * Every resource owned by a stack in the region, as `type#physicalId` so it is easy to test for membership.
+   */
+  resources: Set<string>;
+  /**
+   * False when part of the region could not be read, so a resource missing from `resources` is not proven orphaned.
+   */
+  complete: boolean;
+};
+
 /**
- * Return all resources managed by stacks in the entire account
+ * Return all resources managed by stacks in the entire account.
  *
- * Returns all resources as a string in a set, so it's easy to test for membership.
+ * The set is what stops cleanup from deleting resources that a live stack owns, so a read that fails is never treated
+ * as "the stack owns nothing". A region that is not enabled for the account has no stacks and is complete. A region
+ * that stops answering leaves the set incomplete, and the caller must not delete orphans on the strength of it.
  */
-const getAllCfnManagedResources = async (account: AWSAccountInfo, region: string): Promise<Set<string>> => {
+export const getAllCfnManagedResources = async (account: AWSAccountInfo, region: string): Promise<CfnManagedResources> => {
   const liveResourceStates: ResourceStatus[] = [
     'CREATE_IN_PROGRESS',
     'CREATE_COMPLETE',
@@ -596,7 +691,19 @@ const getAllCfnManagedResources = async (account: AWSAccountInfo, region: string
 
   const client = new CloudFormationClient({ credentials: account.credentials, region, retryStrategy });
   const ret = new Set<string>();
-  for (const stack of await listStacks(client, undefined)) {
+  let complete = true;
+  let stacks: StackSummary[];
+  try {
+    stacks = await listStacksUnguarded(client, undefined);
+  } catch (e: any) {
+    if (!isUnreachableRegionError(e)) {
+      throw e;
+    }
+    logRegionSkip(`Listing stacks of account ${account.accountId}-${region}`, e);
+    // A region the account is not enrolled in has no stacks. Any other failure means the stacks were not read.
+    return { resources: ret, complete: !isConnectivityError(e) };
+  }
+  for (const stack of stacks) {
     try {
       for (const resource of await listStackResources(client, stack.StackName)) {
         if (resource.PhysicalResourceId && liveResourceStates.includes(resource.ResourceStatus)) {
@@ -608,14 +715,16 @@ const getAllCfnManagedResources = async (account: AWSAccountInfo, region: string
         continue;
       }
       if (isUnreachableRegionError(e)) {
-        // A region going unreachable mid-sweep must not reject this account's discovery and abort the whole run.
+        // A region going unreachable mid-sweep must not reject this account's discovery and abort the whole run. The
+        // stack's resources were not read, so the set is incomplete and no orphan may be deleted on its strength.
         logRegionSkip(`Listing resources of stack ${stack.StackName} for account ${account.accountId}-${region}`, e);
+        complete = false;
         continue;
       }
       throw e;
     }
   }
-  return ret;
+  return { resources: ret, complete };
 };
 
 function resourceId(resourceType: string, resourceId: string): string {
@@ -691,8 +800,9 @@ export const getS3Buckets = async (account: AWSAccountInfo): Promise<S3BucketInf
         // Every remaining failure is scoped to this one bucket, and a bucket lives in exactly one region, so a
         // region being unreachable (e.g. ETIMEDOUT) can only ever mean "this bucket is unprocessable right now".
         // Rethrowing here used to reject cleanupAccount's Promise.all and abort the run for every account, which
-        // let stacks pile up to the CFN quota, so skip the bucket and keep sweeping the remaining regions.
-        logRegionSkip(`Describing bucket ${bucket.Name} for account ${account.accountId}-${region ?? 'unknown region'}`, e);
+        // let stacks pile up to the CFN quota, so skip the bucket and keep sweeping the remaining regions. Only an
+        // unreachable region is a plain skip; any other failure is remembered and fails the run at the end.
+        skipOrDefer(`Describing bucket ${bucket.Name} for account ${account.accountId}-${region ?? 'unknown region'}`, e);
       }
     }
   }
@@ -941,7 +1051,7 @@ const deleteIamPolicies = async (account: AWSAccountInfo, accountIndex: number, 
   }
 };
 
-const deleteIamPolicy = async (account: AWSAccountInfo, accountIndex: number, policy: IamPolicyInfo): Promise<void> => {
+export const deleteIamPolicy = async (account: AWSAccountInfo, accountIndex: number, policy: IamPolicyInfo): Promise<void> => {
   const { name, arn } = policy;
   try {
     console.log(`${generateAccountInfo(account, accountIndex)} Deleting Iam Policy ${name}`);
@@ -1228,20 +1338,52 @@ const cleanupAccount = async (account: AWSAccountInfo, accountIndex: number, fil
   const orphanRdsInstancesPromise = testRegions.map((region) => getOrphanRdsInstances(account, region));
   const cfnResourcesPromise = testRegions.map((region) => getAllCfnManagedResources(account, region));
 
-  const cfnManaged = setUnion(...(await Promise.all(cfnResourcesPromise)).flat());
+  const cfnManagedByRegion = await Promise.all(cfnResourcesPromise);
+  const cfnManaged = setUnion(...cfnManagedByRegion.map((managed) => managed.resources));
+  const cfnManagedComplete = cfnManagedByRegion.every((managed) => managed.complete);
+  if (!cfnManagedComplete) {
+    console.log(
+      `${generateAccountInfo(account, accountIndex)} Could not read every stack in every region, so no resource outside a stack ` +
+        '(buckets, roles, policies, AppSync APIs, RDS instances) is deleted in this run. Stacks and apps are still cleaned up.',
+    );
+  }
 
   const apps = (await Promise.all(appPromises)).flat();
   const stacks = (await Promise.all(stackPromises)).flat();
-  const buckets = (await bucketPromise).filter((x) => !cfnManaged.has(resourceId('AWS::S3::Bucket', x.name)));
-  const orphanBuckets = (await orphanBucketPromise).filter((x) => !cfnManaged.has(resourceId('AWS::S3::Bucket', x.name)));
-  const orphanIamRoles = (await orphanIamRolesPromise).filter((x) => !cfnManaged.has(resourceId('AWS::IAM::Role', x.name)));
-  const orphanIamPolicies = (await orphanIamPoliciesPromise).filter((x) => !cfnManaged.has(resourceId('AWS::IAM::ManagedPolicy', x.arn)));
-  const orphanAppSyncApis = (await Promise.all(orphanAppSyncApisPromise))
-    .flat()
-    .filter((x) => !cfnManaged.has(resourceId('AWS::AppSync::GraphQLApi', x.apiId)));
-  const orphanRdsInstances = (await Promise.all(orphanRdsInstancesPromise))
-    .flat()
-    .filter((b) => !cfnManaged.has(resourceId('AWS::RDS::DBInstance', b.identifier)));
+  const buckets = filterUnmanagedResources(await bucketPromise, cfnManaged, cfnManagedComplete, 'AWS::S3::Bucket', (x) => x.name);
+  const orphanBuckets = filterUnmanagedResources(
+    await orphanBucketPromise,
+    cfnManaged,
+    cfnManagedComplete,
+    'AWS::S3::Bucket',
+    (x) => x.name,
+  );
+  const orphanIamRoles = filterUnmanagedResources(
+    await orphanIamRolesPromise,
+    cfnManaged,
+    cfnManagedComplete,
+    'AWS::IAM::Role',
+    (x) => x.name,
+  );
+  const orphanIamPolicies = filterUnmanagedResources(
+    await orphanIamPoliciesPromise,
+    cfnManaged,
+    cfnManagedComplete,
+    'AWS::IAM::ManagedPolicy',
+    (x) => x.arn,
+  );
+  const orphanAppSyncApis = filterUnmanagedAppSyncApis(
+    (await Promise.all(orphanAppSyncApisPromise)).flat(),
+    cfnManaged,
+    cfnManagedComplete,
+  );
+  const orphanRdsInstances = filterUnmanagedResources(
+    (await Promise.all(orphanRdsInstancesPromise)).flat(),
+    cfnManaged,
+    cfnManagedComplete,
+    'AWS::RDS::DBInstance',
+    (b) => b.identifier,
+  );
 
   const allResources = await mergeResourcesByCCIJob(
     apps,
@@ -1309,6 +1451,7 @@ const cleanup = async (): Promise<void> => {
   }
 
   console.log('Done cleaning all accounts!');
+  failIfAnyFailureWasDeferred();
 };
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
