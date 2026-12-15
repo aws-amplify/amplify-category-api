@@ -594,6 +594,34 @@ describe('getS3Buckets failure handling', () => {
   });
 });
 
+describe('getS3Buckets when a region that is not skipped up front stops answering', () => {
+  it('skips only the bucket that timed out, keeps sweeping the next one, and does not fail the run', async () => {
+    const first = { Name: 'amplify-test-first', CreationDate: new Date('2020-01-01T00:00:00Z') };
+    const second = { Name: 'amplify-test-second', CreationDate: new Date('2020-01-01T00:00:00Z') };
+    const { S3Client } = jest.requireMock('@aws-sdk/client-s3');
+    const taggedBuckets: string[] = [];
+    jest.spyOn(S3Client.prototype, 'send').mockImplementation(async (command: any) => {
+      const name = command.constructor.name;
+      if (name === 'ListBucketsCommand') {
+        return { Buckets: [first, second] };
+      }
+      if (name === 'GetBucketLocationCommand') {
+        return { LocationConstraint: 'ap-south-1' };
+      }
+      taggedBuckets.push(command.input.Bucket);
+      if (command.input.Bucket === first.Name) {
+        throw timeoutError();
+      }
+      return { TagSet: [] };
+    });
+
+    await expect(getS3Buckets(account)).resolves.toEqual([]);
+
+    expect(taggedBuckets).toEqual([first.Name, second.Name]);
+    expect(getDeferredFailures()).toEqual([]);
+  });
+});
+
 describe('filterUnmanagedResources', () => {
   const apiArn = 'arn:aws:appsync:us-east-2:123456789012:apis/api-live';
   const apis = [
