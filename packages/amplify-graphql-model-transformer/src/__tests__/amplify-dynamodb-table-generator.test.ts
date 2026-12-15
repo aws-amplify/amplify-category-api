@@ -110,6 +110,33 @@ describe('ModelTransformer:', () => {
     expect(onEventHandlerLambda).toBeDefined();
   });
 
+  it.each([
+    ['sseEnabled is true', { sseEnabled: true }, { sseEnabled: true }],
+    ['sseEnabled is false', { sseEnabled: false }, { sseEnabled: false }],
+    ['sseEnabled is not set', {}, { sseEnabled: false }],
+  ])('should set the imported table sseSpecification when %s', (_, strategyOverrides, expectedSseSpecification) => {
+    const out = testTransform({
+      schema: `
+        type Author @model {
+          id: ID!
+          name: String!
+        }
+      `,
+      transformers: [new ModelTransformer()],
+      dataSourceStrategies: {
+        Author: {
+          dbType: 'DYNAMODB' as const,
+          provisionStrategy: 'IMPORTED_AMPLIFY_TABLE' as const,
+          tableName: 'Author-myApiId-myEnv',
+          ...strategyOverrides,
+        },
+      },
+    });
+    const authorTable = out.stacks['Author'].Resources?.AuthorTable;
+    expect(authorTable.Type).toBe(CUSTOM_IMPORTED_DDB_CFN_TYPE);
+    expect(authorTable.Properties.sseSpecification).toEqual(expectedSseSpecification);
+  });
+
   it('should throw error when tableName is not set for imported table strategy', async () => {
     const validSchema = `
       type Post @model {
