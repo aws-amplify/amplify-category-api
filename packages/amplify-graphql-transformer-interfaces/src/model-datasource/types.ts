@@ -50,6 +50,15 @@ export interface ImportedAmplifyDynamoDbModelDataSourceStrategy {
   readonly dbType: 'DYNAMODB';
   readonly provisionStrategy: 'IMPORTED_AMPLIFY_TABLE';
   readonly tableName: string;
+  /**
+   * Set to true when the imported table has server-side encryption enabled (SSEType KMS), for example a Gen 1 table
+   * created with DynamoDBEnableServerSideEncryption set to true. Defaults to false, which expects a table without
+   * server-side encryption.
+   *
+   * Import validation checks only that the table is encrypted with KMS, not which key it uses. The table definition
+   * does not declare a key, so later updates leave the table's existing key unchanged.
+   */
+  readonly sseEnabled?: boolean;
 }
 
 /**

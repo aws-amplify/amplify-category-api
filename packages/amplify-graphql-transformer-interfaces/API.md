@@ -226,6 +226,8 @@ export interface ImportedAmplifyDynamoDbModelDataSourceStrategy {
     // (undocumented)
     readonly provisionStrategy: 'IMPORTED_AMPLIFY_TABLE';
     // (undocumented)
+    readonly sseEnabled?: boolean;
+    // (undocumented)
     readonly tableName: string;
 }
 

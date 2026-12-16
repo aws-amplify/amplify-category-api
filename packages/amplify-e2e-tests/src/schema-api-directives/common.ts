@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs-extra';
 import _ from 'lodash';
 import gql from 'graphql-tag';
-import { addApi, amplifyPush, updateAuthAddUserGroups } from 'amplify-category-api-e2e-core';
+import { addApi, amplifyPush, updateAuthAddUserGroups, enableSearchNodeToNodeEncryptionByDefault } from 'amplify-category-api-e2e-core';
 
 import {
   setupUser,
@@ -83,6 +83,7 @@ export function updateSchemaInTestProject(projectDir: string, schema: any) {
   const apiResDirName = fs.readdirSync(backendApiDirPath)[0];
   const backendSchemaFilePath = path.join(backendApiDirPath, apiResDirName, 'schema.graphql');
   fs.writeFileSync(backendSchemaFilePath, schema);
+  enableSearchNodeToNodeEncryptionByDefault(projectDir, apiResDirName, schema);
 }
 
 export async function testMutations(testModule: any, appSyncClient: any) {

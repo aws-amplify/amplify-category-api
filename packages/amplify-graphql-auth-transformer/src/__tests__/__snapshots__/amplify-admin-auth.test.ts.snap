@@ -4,8 +4,9 @@ exports[`admin roles should be return the field name inside field resolvers 1`] 
 "## [Start] Field Authorization Steps. **
 #set( $isAuthorized = false )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($context.source.secretValue)
     #end
   #end
@@ -41,8 +42,9 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -115,8 +117,9 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -148,10 +151,12 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #set( $nullAllowedFields = [] )
+#set( $readableFields = [] )
 #set( $deniedFields = {} )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -184,9 +189,12 @@ exports[`simple model with AdminUI enabled should add IAM policy only for fields
 "## [Start] Authorization Steps. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
+#set( $readableFields = [] )
+#set( $deniedFields = {} )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -197,6 +205,9 @@ $util.unauthorized()
 #end
 #if( !$isAuthorized )
 $util.unauthorized()
+#end
+#if( $deniedFields.keySet().size() > 0 )
+  $util.error(\\"Unauthorized on \${deniedFields.keySet()}\\", \\"Unauthorized\\")
 #end
 $util.toJson({\\"version\\":\\"2018-05-29\\",\\"payload\\":{}})
 ## [End] Authorization Steps. **"
@@ -209,8 +220,9 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -242,10 +254,12 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #set( $nullAllowedFields = [] )
+#set( $readableFields = [] )
 #set( $deniedFields = {} )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -278,9 +292,12 @@ exports[`simple model with AdminUI enabled should add IAM policy only for fields
 "## [Start] Authorization Steps. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
+#set( $readableFields = [] )
+#set( $deniedFields = {} )
 #if( $util.authType() == \\"IAM Authorization\\" )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $ctx.identity.userArn.contains($adminRole) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -291,6 +308,9 @@ $util.unauthorized()
 #end
 #if( !$isAuthorized )
 $util.unauthorized()
+#end
+#if( $deniedFields.keySet().size() > 0 )
+  $util.error(\\"Unauthorized on \${deniedFields.keySet()}\\", \\"Unauthorized\\")
 #end
 $util.toJson({\\"version\\":\\"2018-05-29\\",\\"payload\\":{}})
 ## [End] Authorization Steps. **"
@@ -306,9 +326,11 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #set( $nullAllowedFields = [] )
+#set( $readableFields = [] )
 #set( $deniedFields = {} )
 #if( $util.authType() == \\"IAM Authorization\\" )
   #if( ($ctx.identity.userArn == $ctx.stash.authRole) || ($ctx.identity.cognitoIdentityPoolId == $ctx.stash.identityPoolId && $ctx.identity.cognitoIdentityAuthType == \\"authenticated\\") )
+    $util.qr($readableFields.addAll([\\"id\\",\\"title\\",\\"createdAt\\",\\"updatedAt\\"]))
     #set( $allowedFields = [\\"id\\",\\"title\\",\\"createdAt\\",\\"updatedAt\\"] )
     #set( $nullAllowedFields = [] )
   #end
@@ -346,9 +368,11 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #set( $nullAllowedFields = [] )
+#set( $readableFields = [] )
 #set( $deniedFields = {} )
 #if( $util.authType() == \\"IAM Authorization\\" )
   #if( ($ctx.identity.userArn == $ctx.stash.authRole) || ($ctx.identity.cognitoIdentityPoolId == $ctx.stash.identityPoolId && $ctx.identity.cognitoIdentityAuthType == \\"authenticated\\") )
+    $util.qr($readableFields.addAll([\\"id\\",\\"title\\",\\"createdAt\\",\\"updatedAt\\"]))
     #set( $allowedFields = [\\"id\\",\\"title\\",\\"createdAt\\",\\"updatedAt\\"] )
     #set( $nullAllowedFields = [] )
   #end
