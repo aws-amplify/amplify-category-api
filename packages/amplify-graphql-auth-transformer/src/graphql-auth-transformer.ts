@@ -756,6 +756,26 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     );
   };
 
+  /**
+   * Role definitions for a read operation, plus the fields whose read access is stricter than the model level.
+   * A caller may only reference a restricted field in `filter` or in a key condition argument when a role that matched
+   * can read that field (the same rule the field resolver applies to the projection).
+   * Each role is copied so `readableFields` is not shared with the other operations' role definitions.
+   */
+  private getReadRolesWithRestrictedFields = (
+    acm: AccessControlMatrix,
+    operation: 'list' | 'sync',
+  ): { roleDefinitions: Array<RoleDefinition>; restrictedFields: Array<string> } => {
+    const roleNames = acm.getRolesPerOperation(operation);
+    const resources = acm.getResources();
+    const restrictedFields = resources.filter((resource) => roleNames.some((role) => !acm.isAllowed(role, resource, operation)));
+    const roleDefinitions = roleNames.map((role) => ({
+      ...this.roleMap.get(role)!,
+      readableFields: resources.filter((resource) => acm.isAllowed(role, resource, operation)),
+    }));
+    return { roleDefinitions, restrictedFields };
+  };
+
   protectListResolver = (
     ctx: TransformerContextProvider,
     def: ObjectTypeDefinitionNode,
@@ -765,7 +785,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     indexName?: string,
   ): void => {
     const resolver = ctx.resolvers.getResolver(typeName, fieldName) as TransformerResolverProvider;
-    const roleDefinitions = acm.getRolesPerOperation('list').map((r) => this.roleMap.get(r)!);
+    const { roleDefinitions, restrictedFields } = this.getReadRolesWithRestrictedFields(acm, 'list');
     const authExpression = this.getVtlGenerator(ctx, def.name.value).generateAuthExpressionForQueries(
       ctx,
       this.configuredAuthProviders,
@@ -773,6 +793,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
       def.fields ?? [],
       def,
       indexName,
+      restrictedFields,
     );
     resolver.addVtlFunctionToSlot(
       'auth',
@@ -925,7 +946,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
   ): void => {
     if (ctx.isProjectUsingDataStore()) {
       const resolver = ctx.resolvers.getResolver(typeName, fieldName) as TransformerResolverProvider;
-      const roleDefinitions = acm.getRolesPerOperation('sync').map((r) => this.roleMap.get(r)!);
+      const { roleDefinitions, restrictedFields } = this.getReadRolesWithRestrictedFields(acm, 'sync');
       const authExpression = this.getVtlGenerator(ctx, def.name.value).generateAuthExpressionForQueries(
         ctx,
         this.configuredAuthProviders,
@@ -933,6 +954,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
         def.fields ?? [],
         def,
         undefined,
+        restrictedFields,
       );
       resolver.addVtlFunctionToSlot(
         'auth',
@@ -982,6 +1004,8 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
       readRoleDefinitions,
       modelFields,
       allowedAggFields,
+      // fields some search role cannot read (`allowedAggFields` is copied before these are appended)
+      acmFields.filter((field) => !leastAllowedFields.includes(field)),
     );
     resolver.addVtlFunctionToSlot(
       'auth',
