@@ -245,19 +245,24 @@ export const generateAuthRequestExpression = (): string => {
  * VTL that rejects a request whose `filter` argument names a field the caller cannot read.
  *
  * `restrictedFields` are the fields with field-level read rules stricter than the model level;
- * `readableRef` is the VTL list of fields the caller may read. The filter is serialized once and each
+ * `readableRef` is the VTL list of fields the caller may read and `filterRef` the VTL reference
+ * of the filter argument. The filter is serialized once and each
  * restricted field is matched as the JSON object key `"<field>":`, which covers every `and` / `or` / `not`
  * nesting without walking the tree. `and` / `or` / `not` are never model fields, so they never match.
  */
-export const filterFieldAccessCheck = (restrictedFields: ReadonlyArray<string>, readableRef: string): Expression[] => {
+export const filterFieldAccessCheck = (
+  restrictedFields: ReadonlyArray<string>,
+  readableRef: string,
+  filterRef = 'ctx.args.filter',
+): Expression[] => {
   if (restrictedFields.length === 0) {
     return [];
   }
   return [
     iff(
-      not(methodCall(ref('util.isNull'), ref('ctx.args.filter'))),
+      not(methodCall(ref('util.isNull'), ref(filterRef))),
       compoundExpression([
-        set(ref('filterJson'), methodCall(ref('util.toJson'), ref('ctx.args.filter'))),
+        set(ref('filterJson'), methodCall(ref('util.toJson'), ref(filterRef))),
         set(ref('restrictedFilterFields'), raw(JSON.stringify(restrictedFields))),
         forEach(ref('restrictedFilterField'), ref('restrictedFilterFields'), [
           // Needle is the field name as a JSON object key (`"field":`), so a value that merely contains the name does not match.

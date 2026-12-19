@@ -574,9 +574,19 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
       });
 
       const subscriptionFieldNames = getSubscriptionFieldNames(this.modelDirectiveConfig.get(modelName)!);
-      const subscriptionRoles = acm.getRolesPerOperation('listen').map((role) => this.roleMap.get(role)!);
+      const { roleDefinitions: subscriptionRoles, restrictedFields: subscriptionRestrictedFields } = this.getReadRolesWithRestrictedFields(
+        acm,
+        'listen',
+      );
       subscriptionFieldNames.forEach((subscription) => {
-        this.protectSubscriptionResolver(context, subscription.typeName, subscription.fieldName, subscriptionRoles, def);
+        this.protectSubscriptionResolver(
+          context,
+          subscription.typeName,
+          subscription.fieldName,
+          subscriptionRoles,
+          def,
+          subscriptionRestrictedFields,
+        );
       });
 
       if (context.transformParameters.useSubUsernameForDefaultIdentityClaim) {
@@ -764,7 +774,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
    */
   private getReadRolesWithRestrictedFields = (
     acm: AccessControlMatrix,
-    operation: 'list' | 'sync',
+    operation: 'list' | 'sync' | 'listen',
   ): { roleDefinitions: Array<RoleDefinition>; restrictedFields: Array<string> } => {
     const roleNames = acm.getRolesPerOperation(operation);
     const resources = acm.getResources();
@@ -823,7 +833,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     if (this.authModelConfig.has(relatedModelName)) {
       const acm = this.authModelConfig.get(relatedModelName);
       // Get read roles and definitions for related model
-      const roleDefinitions = [
+      const relatedRoleNames = [
         ...new Set([
           ...acm.getRolesPerOperation('get'),
           ...acm.getRolesPerOperation('list'),
@@ -831,7 +841,13 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
           ...acm.getRolesPerOperation('search'),
           ...acm.getRolesPerOperation('listen'),
         ]),
-      ].map((r) => this.roleMap.get(r)!);
+      ];
+      // the connection field takes `filter` / key condition arguments like a list query, so the related model's list rules apply to them
+      const { restrictedFields: relatedRestrictedFields } = this.getReadRolesWithRestrictedFields(acm, 'list');
+      const roleDefinitions = relatedRoleNames.map((r) => ({
+        ...this.roleMap.get(r)!,
+        ...(relatedRestrictedFields.length > 0 ? { readableFields: acm.getResources().filter((f) => acm.isAllowed(r, f, 'list')) } : {}),
+      }));
       relatedAuthExpression = this.getVtlGenerator(ctx, relatedModelName).generateAuthExpressionForRelationQuery(
         ctx,
         def,
@@ -840,6 +856,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
         this.configuredAuthProviders,
         roleDefinitions,
         relatedModelObject.fields ?? [],
+        relatedRestrictedFields,
       );
 
       // When the default redaction is false, it means no field resolver is involved
@@ -1241,11 +1258,13 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     fieldName: string,
     subscriptionRoles: Array<RoleDefinition>,
     def: ObjectTypeDefinitionNode,
+    restrictedFields: ReadonlyArray<string> = [],
   ): void => {
     const resolver = ctx.resolvers.getResolver(typeName, fieldName) as TransformerResolverProvider;
     const authExpression = this.getVtlGenerator(ctx, def.name.value).generateAuthExpressionForSubscriptions(
       this.configuredAuthProviders,
       subscriptionRoles,
+      restrictedFields,
     );
     resolver.addVtlFunctionToSlot(
       'auth',

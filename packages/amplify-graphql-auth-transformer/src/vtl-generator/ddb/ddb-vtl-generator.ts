@@ -70,8 +70,11 @@ export class DDBAuthVTLGenerator implements AuthVTLGenerator {
     restrictedFields: ReadonlyArray<string> = [],
   ): string => generateAuthExpressionForSearchQueries(providers, roles, fields, allowedAggFields, restrictedFields);
 
-  generateAuthExpressionForSubscriptions = (providers: ConfiguredAuthProviders, roles: Array<RoleDefinition>): string =>
-    generateAuthExpressionForSubscriptions(providers, roles);
+  generateAuthExpressionForSubscriptions = (
+    providers: ConfiguredAuthProviders,
+    roles: Array<RoleDefinition>,
+    restrictedFields: ReadonlyArray<string> = [],
+  ): string => generateAuthExpressionForSubscriptions(providers, roles, restrictedFields);
 
   setDeniedFieldFlag = (operation: string, subscriptionsEnabled: boolean): string => setDeniedFieldFlag(operation, subscriptionsEnabled);
 
@@ -83,7 +86,8 @@ export class DDBAuthVTLGenerator implements AuthVTLGenerator {
     providers: ConfiguredAuthProviders,
     roles: Array<RoleDefinition>,
     fields: ReadonlyArray<FieldDefinitionNode>,
-  ): string => generateAuthExpressionForRelationQuery(ctx, def, field, relatedModelObject, providers, roles, fields);
+    restrictedFields: ReadonlyArray<string> = [],
+  ): string => generateAuthExpressionForRelationQuery(ctx, def, field, relatedModelObject, providers, roles, fields, restrictedFields);
 
   generateFieldResolverForOwner = (entity: string): string => generateFieldResolverForOwner(entity);
 

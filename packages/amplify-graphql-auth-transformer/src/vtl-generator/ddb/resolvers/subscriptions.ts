@@ -21,10 +21,19 @@ import {
   parens,
   int,
 } from 'graphql-mapping-template';
-import { COGNITO_AUTH_TYPE, ConfiguredAuthProviders, IS_AUTHORIZED_FLAG, OIDC_AUTH_TYPE, RoleDefinition, splitRoles } from '../../../utils';
+import {
+  API_KEY_AUTH_TYPE,
+  COGNITO_AUTH_TYPE,
+  ConfiguredAuthProviders,
+  IS_AUTHORIZED_FLAG,
+  LAMBDA_AUTH_TYPE,
+  OIDC_AUTH_TYPE,
+  READABLE_FIELDS,
+  RoleDefinition,
+  splitRoles,
+} from '../../../utils';
 import { setHasAuthExpression } from '../../common';
 import {
-  generateStaticRoleExpression,
   apiKeyExpression,
   iamExpression,
   lambdaExpression,
@@ -35,12 +44,20 @@ import {
   generateInvalidClaimsCondition,
   getIdentityClaimExp,
   getOwnerClaimReference,
+  filterFieldAccessCheck,
 } from './helpers';
+import {
+  generateStaticRoleExpression,
+  generateDynamicReadableExpression,
+  generateSingleRoleReadableExpression,
+  generateIamReadableExpression,
+} from './query';
 
 const HAS_VALID_OWNER_ARGUMENT_FLAG = 'hasValidOwnerArgument';
 const IS_OWNER_AUTH_AUTHORIZED_AND_NO_OTHER_FILTERS_FLAG = 'isOwnerAuthAuthorizedAndNoOtherFilters';
 const IS_OWNER_OR_DYNAMIC_AUTH_AUTHORIZED_WITH_FILTERS_FLAG = 'isOwnerOrDynamicAuthAuthorizedWithFilters';
 const FILTER_ARGS_SIZE_FLAG = 'filterArgsSize';
+const USER_FILTER = 'userSubscriptionFilter';
 
 const dynamicRoleExpression = (roles: Array<RoleDefinition>): Array<Expression> => {
   const dynamicExpression = new Array<Expression>();
@@ -159,15 +176,30 @@ const combineAuthExpressionAndFilter = (ownerExpression: Array<Expression>, grou
 /**
  * Generates auth expressions for each auth type for Subscription requests
  */
-export const generateAuthExpressionForSubscriptions = (providers: ConfiguredAuthProviders, roles: Array<RoleDefinition>): string => {
+export const generateAuthExpressionForSubscriptions = (
+  providers: ConfiguredAuthProviders,
+  roles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string> = [],
+): string => {
   const { cognitoStaticRoles, cognitoDynamicRoles, oidcStaticRoles, oidcDynamicRoles, iamRoles, apiKeyRoles, lambdaRoles } =
     splitRoles(roles);
-  const totalAuthExpressions: Array<Expression> = [setHasAuthExpression, set(ref(IS_AUTHORIZED_FLAG), bool(false))];
+  const totalAuthExpressions: Array<Expression> = [
+    setHasAuthExpression,
+    set(ref(IS_AUTHORIZED_FLAG), bool(false)),
+    // the dynamic role handling below merges the auth filter into `ctx.args.filter`, so keep the caller's own filter for the field check
+    ...(restrictedFields.length > 0 ? [set(ref(USER_FILTER), ref('ctx.args.filter')), set(ref(READABLE_FIELDS), list([]))] : []),
+  ];
   if (providers.hasApiKey) {
-    totalAuthExpressions.push(apiKeyExpression(apiKeyRoles));
+    totalAuthExpressions.push(
+      apiKeyExpression(apiKeyRoles),
+      ...generateSingleRoleReadableExpression(API_KEY_AUTH_TYPE, apiKeyRoles, restrictedFields),
+    );
   }
   if (providers.hasLambda) {
-    totalAuthExpressions.push(lambdaExpression(lambdaRoles));
+    totalAuthExpressions.push(
+      lambdaExpression(lambdaRoles),
+      ...generateSingleRoleReadableExpression(LAMBDA_AUTH_TYPE, lambdaRoles, restrictedFields),
+    );
   }
   if (providers.hasIAM) {
     totalAuthExpressions.push(
@@ -177,13 +209,18 @@ export const generateAuthExpressionForSubscriptions = (providers: ConfiguredAuth
         hasIdentityPoolId: providers.hasIdentityPoolId,
         genericIamAccessEnabled: providers.genericIamAccessEnabled,
       }),
+      ...generateIamReadableExpression(iamRoles, restrictedFields, providers),
     );
   }
   if (providers.hasUserPools) {
     totalAuthExpressions.push(
       iff(
         equals(ref('util.authType()'), str(COGNITO_AUTH_TYPE)),
-        compoundExpression([...generateStaticRoleExpression(cognitoStaticRoles), ...dynamicRoleExpression(cognitoDynamicRoles)]),
+        compoundExpression([
+          ...generateStaticRoleExpression(cognitoStaticRoles, restrictedFields),
+          ...generateDynamicReadableExpression(cognitoDynamicRoles, restrictedFields),
+          ...dynamicRoleExpression(cognitoDynamicRoles),
+        ]),
       ),
     );
   }
@@ -191,10 +228,18 @@ export const generateAuthExpressionForSubscriptions = (providers: ConfiguredAuth
     totalAuthExpressions.push(
       iff(
         equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)),
-        compoundExpression([...generateStaticRoleExpression(oidcStaticRoles), ...dynamicRoleExpression(oidcDynamicRoles)]),
+        compoundExpression([
+          ...generateStaticRoleExpression(oidcStaticRoles, restrictedFields),
+          ...generateDynamicReadableExpression(oidcDynamicRoles, restrictedFields),
+          ...dynamicRoleExpression(oidcDynamicRoles),
+        ]),
       ),
     );
   }
-  totalAuthExpressions.push(iff(not(ref(IS_AUTHORIZED_FLAG)), ref('util.unauthorized()')));
+  totalAuthExpressions.push(
+    iff(not(ref(IS_AUTHORIZED_FLAG)), ref('util.unauthorized()')),
+    // the subscription filter is matched against the event payload, so filtering on a field the caller cannot read reveals its value
+    ...filterFieldAccessCheck(restrictedFields, READABLE_FIELDS, USER_FILTER),
+  );
   return printBlock('Authorization Steps')(compoundExpression([...totalAuthExpressions, emptyPayload]));
 };

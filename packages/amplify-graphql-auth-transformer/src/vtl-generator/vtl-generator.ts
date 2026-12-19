@@ -52,7 +52,11 @@ export interface AuthVTLGenerator {
     restrictedFields?: ReadonlyArray<string>,
   ) => string;
 
-  generateAuthExpressionForSubscriptions: (providers: ConfiguredAuthProviders, roles: Array<RoleDefinition>) => string;
+  generateAuthExpressionForSubscriptions: (
+    providers: ConfiguredAuthProviders,
+    roles: Array<RoleDefinition>,
+    restrictedFields?: ReadonlyArray<string>,
+  ) => string;
 
   setDeniedFieldFlag: (operation: string, subscriptionsEnabled: boolean) => string;
 
@@ -64,6 +68,7 @@ export interface AuthVTLGenerator {
     providers: ConfiguredAuthProviders,
     roles: Array<RoleDefinition>,
     fields: ReadonlyArray<FieldDefinitionNode>,
+    restrictedFields?: ReadonlyArray<string>,
   ) => string;
 
   generateFieldResolverForOwner: (entity: string) => string;
