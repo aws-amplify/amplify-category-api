@@ -73,7 +73,10 @@ const addReadable = (fields: ReadonlyArray<string>): Expression =>
  * Static roles. When `restrictedFields` is not empty, the restricted fields readable by each matched role are added to
  * `$readableFields` (the union over every matched role, so the loop does not stop at the first match).
  */
-const generateStaticRoleExpression = (roles: Array<RoleDefinition>, restrictedFields: ReadonlyArray<string> = []): Array<Expression> => {
+export const generateStaticRoleExpression = (
+  roles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string> = [],
+): Array<Expression> => {
   const staticRoleExpression: Array<Expression> = [];
   const track = restrictedFields.length > 0;
   const privateRoleIdx = roles.findIndex((r) => r.strategy === 'private');
@@ -128,7 +131,10 @@ const generateStaticRoleExpression = (roles: Array<RoleDefinition>, restrictedFi
  * can be reached through any of them. A restricted field is therefore readable only when every dynamic role can read it
  * (the intersection). This applies only when no static role already authorized the caller, because then `authFilter` is not applied.
  */
-const generateDynamicReadableExpression = (roles: Array<RoleDefinition>, restrictedFields: ReadonlyArray<string>): Array<Expression> => {
+export const generateDynamicReadableExpression = (
+  roles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string>,
+): Array<Expression> => {
   if (restrictedFields.length === 0 || roles.length === 0) {
     return [];
   }
@@ -139,7 +145,7 @@ const generateDynamicReadableExpression = (roles: Array<RoleDefinition>, restric
 /**
  * Restricted fields readable by the matched api key / lambda role (there is at most one of each).
  */
-const generateSingleRoleReadableExpression = (
+export const generateSingleRoleReadableExpression = (
   authType: string,
   roles: Array<RoleDefinition>,
   restrictedFields: ReadonlyArray<string>,
@@ -148,7 +154,7 @@ const generateSingleRoleReadableExpression = (
     ? [iff(equals(ref('util.authType()'), str(authType)), addReadable(readableRestricted(roles[0], restrictedFields)))]
     : [];
 
-const generateIamReadableExpression = (
+export const generateIamReadableExpression = (
   roles: Array<RoleDefinition>,
   restrictedFields: ReadonlyArray<string>,
   providers: ConfiguredAuthProviders,
@@ -772,18 +778,29 @@ export const generateAuthExpressionForRelationQuery = (
   providers: ConfiguredAuthProviders,
   roles: Array<RoleDefinition>,
   fields: ReadonlyArray<FieldDefinitionNode>,
+  restrictedFields: ReadonlyArray<string> = [],
 ): string => {
   const { cognitoStaticRoles, cognitoDynamicRoles, oidcStaticRoles, oidcDynamicRoles, apiKeyRoles, iamRoles, lambdaRoles } =
     splitRoles(roles);
   const primaryFieldMap = getRelationalPrimaryMap(ctx, def, field, relatedModelObject);
   const getNonPrimaryFieldRoles = (rolesToFilter: RoleDefinition[]): RoleDefinition[] =>
     rolesToFilter.filter((role) => !primaryFieldMap.has(role.entity));
-  const totalAuthExpressions: Array<Expression> = [setHasAuthExpression, set(ref(IS_AUTHORIZED_FLAG), bool(false))];
+  const totalAuthExpressions: Array<Expression> = [
+    setHasAuthExpression,
+    set(ref(IS_AUTHORIZED_FLAG), bool(false)),
+    ...(restrictedFields.length > 0 ? [set(ref(READABLE_FIELDS), list([]))] : []),
+  ];
   if (providers.hasApiKey) {
-    totalAuthExpressions.push(apiKeyExpression(apiKeyRoles));
+    totalAuthExpressions.push(
+      apiKeyExpression(apiKeyRoles),
+      ...generateSingleRoleReadableExpression(API_KEY_AUTH_TYPE, apiKeyRoles, restrictedFields),
+    );
   }
   if (providers.hasLambda) {
-    totalAuthExpressions.push(lambdaExpression(lambdaRoles));
+    totalAuthExpressions.push(
+      lambdaExpression(lambdaRoles),
+      ...generateSingleRoleReadableExpression(LAMBDA_AUTH_TYPE, lambdaRoles, restrictedFields),
+    );
   }
   if (providers.hasIAM) {
     totalAuthExpressions.push(
@@ -793,6 +810,7 @@ export const generateAuthExpressionForRelationQuery = (
         hasIdentityPoolId: providers.hasIdentityPoolId,
         genericIamAccessEnabled: providers.genericIamAccessEnabled,
       }),
+      ...generateIamReadableExpression(iamRoles, restrictedFields, providers),
     );
   }
   if (providers.hasUserPools) {
@@ -800,7 +818,8 @@ export const generateAuthExpressionForRelationQuery = (
       iff(
         equals(ref('util.authType()'), str(COGNITO_AUTH_TYPE)),
         compoundExpression([
-          ...generateStaticRoleExpression(cognitoStaticRoles),
+          ...generateStaticRoleExpression(cognitoStaticRoles, restrictedFields),
+          ...generateDynamicReadableExpression(cognitoDynamicRoles, restrictedFields),
           ...generateAuthFilter(getNonPrimaryFieldRoles(cognitoDynamicRoles), fields),
           ...generateAuthOnRelationalModelQueryExpression(cognitoDynamicRoles, primaryFieldMap),
         ]),
@@ -812,7 +831,8 @@ export const generateAuthExpressionForRelationQuery = (
       iff(
         equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)),
         compoundExpression([
-          ...generateStaticRoleExpression(oidcStaticRoles),
+          ...generateStaticRoleExpression(oidcStaticRoles, restrictedFields),
+          ...generateDynamicReadableExpression(oidcDynamicRoles, restrictedFields),
           ...generateAuthFilter(getNonPrimaryFieldRoles(oidcDynamicRoles), fields),
           ...generateAuthOnRelationalModelQueryExpression(oidcDynamicRoles, primaryFieldMap),
         ]),
@@ -821,6 +841,11 @@ export const generateAuthExpressionForRelationQuery = (
   }
   totalAuthExpressions.push(
     iff(and([not(ref(IS_AUTHORIZED_FLAG)), methodCall(ref('util.isNull'), ref('ctx.stash.authFilter'))]), ref('util.unauthorized()')),
+    // field-level read rules also apply to the fields a caller references in the connection's `filter` and key condition arguments
+    ...filterFieldAccessCheck(restrictedFields, READABLE_FIELDS),
+    // with an index / fields based @hasMany the primary field map keys are the key attributes of the related table, whose
+    // sort key is exposed as a key condition argument of the connection field
+    ...generateKeyArgumentAccessCheck([...primaryFieldMap.keys()], restrictedFields),
   );
   return printBlock('Authorization Steps')(compoundExpression([...totalAuthExpressions, emptyPayload]));
 };

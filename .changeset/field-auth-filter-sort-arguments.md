@@ -2,7 +2,7 @@
 '@aws-amplify/graphql-auth-transformer': patch
 ---
 
-fix: enforce field-level read authorization on filter, key condition and search sort arguments
+fix: enforce field-level read authorization on filter, key condition, search sort and subscription filter arguments
 
 Field-level `@auth` read rules now also apply to the fields a caller names when querying, not only to the
 fields returned. A request is rejected with `Unauthorized` when:
@@ -11,6 +11,10 @@ fields returned. A request is rejected with `Unauthorized` when:
   a field the caller cannot read, at any nesting depth within `and` / `or` / `not`;
 - a key condition argument of a list or `@index` / `@primaryKey` query (partition key or sort key, including a
   composite sort key) names a field the caller cannot read;
+- the `filter` argument, or a key condition argument, of a relational connection field (`@hasMany`, for example
+  `Dept.pats(filter: ModelPatientFilterInput)`) references a field the caller cannot read on the related model;
+- the `filter` argument of a subscription (`onCreate`, `onUpdate`, `onDelete`) references a field the caller cannot read,
+  because the filter is matched against the event payload and so reveals the value;
 - the `sort` argument of a `@searchable` search query sorts on a field the caller cannot read. The search
   response `nextToken` encodes the sort values of the last result, so this also stops it from carrying the value.
 
