@@ -59,14 +59,16 @@ export class DDBAuthVTLGenerator implements AuthVTLGenerator {
     fields: ReadonlyArray<FieldDefinitionNode>,
     def: ObjectTypeDefinitionNode,
     indexName: string | undefined = undefined,
-  ): string => generateAuthExpressionForQueries(ctx, providers, roles, fields, def, indexName);
+    restrictedFields: ReadonlyArray<string> = [],
+  ): string => generateAuthExpressionForQueries(ctx, providers, roles, fields, def, indexName, restrictedFields);
 
   generateAuthExpressionForSearchQueries = (
     providers: ConfiguredAuthProviders,
     roles: Array<RoleDefinition>,
     fields: ReadonlyArray<FieldDefinitionNode>,
     allowedAggFields: Array<string>,
-  ): string => generateAuthExpressionForSearchQueries(providers, roles, fields, allowedAggFields);
+    restrictedFields: ReadonlyArray<string> = [],
+  ): string => generateAuthExpressionForSearchQueries(providers, roles, fields, allowedAggFields, restrictedFields);
 
   generateAuthExpressionForSubscriptions = (providers: ConfiguredAuthProviders, roles: Array<RoleDefinition>): string =>
     generateAuthExpressionForSubscriptions(providers, roles);

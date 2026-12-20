@@ -43,11 +43,15 @@ import {
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
   generateIAMAccessCheck,
+  filterFieldAccessCheck,
 } from './helpers';
 
 const allowedAggFieldsList = 'allowedAggFields';
 const aggFieldsFilterMap = 'aggFieldsFilterMap';
 const totalFields = 'totalFields';
+// restricted fields readable through the roles that do not widen `allowedAggFields` (generic IAM access, dynamic roles)
+const extraReadableFields = 'extraReadableFields';
+const readableFieldsRef = 'readableFields';
 
 const apiKeyExpression = (roles: Array<RoleDefinition>): Expression => {
   const expression = Array<Expression>();
@@ -84,6 +88,7 @@ const iamExpression = (
   hasAdminRolesEnabled = false,
   hasIdentityPoolId: boolean,
   genericIamAccessEnabled: boolean,
+  trackReadableFields = false,
 ): Expression => {
   const expression = new Array<Expression>();
   // allow if using an admin role
@@ -110,7 +115,12 @@ const iamExpression = (
 
   return iff(
     equals(ref('util.authType()'), str(IAM_AUTH_TYPE)),
-    generateIAMAccessCheck(genericIamAccessEnabled, compoundExpression(expression)),
+    generateIAMAccessCheck(
+      genericIamAccessEnabled,
+      compoundExpression(expression),
+      // generic IAM access is authorized on every field
+      trackReadableFields ? [qref(methodCall(ref(`${extraReadableFields}.addAll`), ref(totalFields)))] : [],
+    ),
   );
 };
 
@@ -269,11 +279,54 @@ const generateAuthFilter = (
  * - handles object level search query
  * - creates field auth expression for aggregation query
  */
+/**
+ * A restricted field is readable through the dynamic roles only when every one of them can read it: the auth filter is the OR
+ * of the roles, so a row can be reached through any of them. Not applied once a static role has authorized the caller, because
+ * the auth filter is not applied then.
+ */
+const generateDynamicReadableExpression = (roles: Array<RoleDefinition>, restrictedFields: ReadonlyArray<string>): Array<Expression> => {
+  if (restrictedFields.length === 0 || roles.length === 0) {
+    return [];
+  }
+  const common = restrictedFields.filter((field) => roles.every((role) => (role.allowedFields ?? restrictedFields).includes(field)));
+  return [iff(not(ref(IS_AUTHORIZED_FLAG)), qref(methodCall(ref(`${extraReadableFields}.addAll`), raw(JSON.stringify(common)))))];
+};
+
+/**
+ * Rejects `filter` and `sort` arguments that reference a field the caller cannot read. The sort values come back in the
+ * response `nextToken`, and `filter` is an oracle on the value, so both need the check the projection already has.
+ */
+const generateFieldArgumentAccessCheck = (restrictedFields: ReadonlyArray<string>): Array<Expression> => {
+  if (restrictedFields.length === 0) {
+    return [];
+  }
+  return [
+    set(ref(readableFieldsRef), list([])),
+    qref(methodCall(ref(`${readableFieldsRef}.addAll`), ref(allowedAggFieldsList))),
+    qref(methodCall(ref(`${readableFieldsRef}.addAll`), ref(extraReadableFields))),
+    ...filterFieldAccessCheck(restrictedFields, readableFieldsRef),
+    iff(
+      not(methodCall(ref('util.isNullOrEmpty'), ref('ctx.args.sort'))),
+      forEach(ref('sortItem'), ref('ctx.args.sort'), [
+        iff(
+          and([
+            not(methodCall(ref('util.isNullOrEmpty'), ref('sortItem.field'))),
+            methodCall(ref('restrictedSortFields.contains'), ref('sortItem.field')),
+            not(methodCall(ref(`${readableFieldsRef}.contains`), ref('sortItem.field'))),
+          ]),
+          ref('util.unauthorized()'),
+        ),
+      ]),
+    ),
+  ];
+};
+
 export const generateAuthExpressionForSearchQueries = (
   providers: ConfiguredAuthProviders,
   roles: Array<RoleDefinition>,
   fields: ReadonlyArray<FieldDefinitionNode>,
   allowedAggFields: Array<string>,
+  restrictedFields: ReadonlyArray<string> = [],
 ): string => {
   const { cognitoStaticRoles, cognitoDynamicRoles, oidcStaticRoles, oidcDynamicRoles, apiKeyRoles, iamRoles, lambdaRoles } =
     splitRoles(roles);
@@ -282,6 +335,9 @@ export const generateAuthExpressionForSearchQueries = (
     set(ref(IS_AUTHORIZED_FLAG), bool(false)),
     set(ref(totalFields), raw(JSON.stringify(fields.map((f) => f.name.value)))),
     set(ref(allowedAggFieldsList), raw(JSON.stringify(allowedAggFields))),
+    ...(restrictedFields.length > 0
+      ? [set(ref(extraReadableFields), list([])), set(ref('restrictedSortFields'), raw(JSON.stringify(restrictedFields)))]
+      : []),
   ];
   if (providers.hasApiKey) {
     totalAuthExpressions.push(apiKeyExpression(apiKeyRoles));
@@ -291,7 +347,13 @@ export const generateAuthExpressionForSearchQueries = (
   }
   if (providers.hasIAM) {
     totalAuthExpressions.push(
-      iamExpression(iamRoles, providers.hasAdminRolesEnabled, providers.hasIdentityPoolId, providers.genericIamAccessEnabled),
+      iamExpression(
+        iamRoles,
+        providers.hasAdminRolesEnabled,
+        providers.hasIdentityPoolId,
+        providers.genericIamAccessEnabled,
+        restrictedFields.length > 0,
+      ),
     );
   }
   if (providers.hasUserPools) {
@@ -300,6 +362,7 @@ export const generateAuthExpressionForSearchQueries = (
         equals(ref('util.authType()'), str(COGNITO_AUTH_TYPE)),
         compoundExpression([
           ...generateStaticRoleExpression(cognitoStaticRoles),
+          ...generateDynamicReadableExpression(cognitoDynamicRoles, restrictedFields),
           ...generateAuthFilter(cognitoDynamicRoles, fields, allowedAggFields),
         ]),
       ),
@@ -311,6 +374,7 @@ export const generateAuthExpressionForSearchQueries = (
         equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)),
         compoundExpression([
           ...generateStaticRoleExpression(oidcStaticRoles),
+          ...generateDynamicReadableExpression(oidcDynamicRoles, restrictedFields),
           ...generateAuthFilter(oidcDynamicRoles, fields, allowedAggFields),
         ]),
       ),
@@ -319,6 +383,7 @@ export const generateAuthExpressionForSearchQueries = (
   totalAuthExpressions.push(
     qref(methodCall(ref('ctx.stash.put'), str(allowedAggFieldsList), ref(allowedAggFieldsList))),
     iff(and([not(ref(IS_AUTHORIZED_FLAG)), methodCall(ref('util.isNull'), ref('ctx.stash.authFilter'))]), ref('util.unauthorized()')),
+    ...generateFieldArgumentAccessCheck(restrictedFields),
   );
   return printBlock('Authorization Steps')(compoundExpression([...totalAuthExpressions, emptyPayload]));
 };

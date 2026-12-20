@@ -41,6 +41,7 @@ export interface AuthVTLGenerator {
     fields: ReadonlyArray<FieldDefinitionNode>,
     def: ObjectTypeDefinitionNode,
     indexName: string | undefined, // Default 'undefined'
+    restrictedFields?: ReadonlyArray<string>,
   ) => string;
 
   generateAuthExpressionForSearchQueries: (
@@ -48,6 +49,7 @@ export interface AuthVTLGenerator {
     roles: Array<RoleDefinition>,
     fields: ReadonlyArray<FieldDefinitionNode>,
     allowedAggFields: Array<string>,
+    restrictedFields?: ReadonlyArray<string>,
   ) => string;
 
   generateAuthExpressionForSubscriptions: (providers: ConfiguredAuthProviders, roles: Array<RoleDefinition>) => string;

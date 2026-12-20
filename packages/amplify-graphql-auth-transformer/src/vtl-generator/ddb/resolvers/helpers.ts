@@ -177,13 +177,22 @@ export const iamExpression = (options: IamExpressionOptions): Expression => {
 
 /**
  * Creates an expression that allows generic IAM access for principals not associated to CognitoIdentityPool.
+ * `grantedExpressions` run only when that access is granted, for resolvers that track more state than `$isAuthorized`.
  */
-export const generateIAMAccessCheck = (enableIamAccess: boolean, expression: Expression): Expression => {
+export const generateIAMAccessCheck = (
+  enableIamAccess: boolean,
+  expression: Expression,
+  grantedExpressions: Expression[] = [],
+): Expression => {
   if (!enableIamAccess) {
     // No-op if generic IAM access is not enabled.
     return expression;
   }
-  return ifElse(isNonCognitoIAMPrincipal, compoundExpression([setHasAuthExpression, set(ref(IS_AUTHORIZED_FLAG), bool(true))]), expression);
+  return ifElse(
+    isNonCognitoIAMPrincipal,
+    compoundExpression([setHasAuthExpression, set(ref(IS_AUTHORIZED_FLAG), bool(true)), ...grantedExpressions]),
+    expression,
+  );
 };
 
 /**
@@ -232,6 +241,42 @@ export const generateAuthRequestExpression = (): string => {
     toJson(ref('GetRequest')),
   ];
   return printBlock('Get Request template')(compoundExpression(statements));
+};
+
+/**
+ * VTL that rejects a request whose `filter` argument names a field the caller cannot read.
+ *
+ * `restrictedFields` are the fields with field-level read rules stricter than the model level;
+ * `readableRef` is the VTL list of fields the caller may read. The filter is serialized once and each
+ * restricted field is matched as the JSON object key `"<field>":`, which covers every `and` / `or` / `not`
+ * nesting without walking the tree. `and` / `or` / `not` are never model fields, so they never match.
+ */
+export const filterFieldAccessCheck = (restrictedFields: ReadonlyArray<string>, readableRef: string): Expression[] => {
+  if (restrictedFields.length === 0) {
+    return [];
+  }
+  return [
+    iff(
+      not(methodCall(ref('util.isNull'), ref('ctx.args.filter'))),
+      compoundExpression([
+        set(ref('filterJson'), methodCall(ref('util.toJson'), ref('ctx.args.filter'))),
+        set(ref('restrictedFilterFields'), raw(JSON.stringify(restrictedFields))),
+        forEach(ref('restrictedFilterField'), ref('restrictedFilterFields'), [
+          // Needle is the field name as a JSON object key (`"field":`), so a value that merely contains the name does not match.
+          // The `${...}` is Velocity interpolation in the generated VTL, not a JS template literal.
+          // eslint-disable-next-line no-template-curly-in-string
+          set(ref('restrictedFilterKey'), raw('"${util.toJson($restrictedFilterField)}:"')),
+          iff(
+            and([
+              not(methodCall(ref(`${readableRef}.contains`), ref('restrictedFilterField'))),
+              methodCall(ref('filterJson.contains'), ref('restrictedFilterKey')),
+            ]),
+            ref('util.unauthorized()'),
+          ),
+        ]),
+      ]),
+    ),
+  ];
 };
 
 export const emptyPayload = toJson(raw(JSON.stringify({ version: '2018-05-29', payload: {} })));
