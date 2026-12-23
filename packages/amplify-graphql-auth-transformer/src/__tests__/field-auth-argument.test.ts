@@ -188,7 +188,7 @@ describe('subscription disabled and userPools configured', () => {
       #set( $ownerClaimsList0 = [] )
       $util.qr($ownerClaimsList0.add($util.defaultIfNull($ctx.identity.claims.get("sub"), null)))
       $util.qr($ownerClaimsList0.add($util.defaultIfNull($ctx.identity.claims.get("username"), $util.defaultIfNull($ctx.identity.claims.get("cognito:username"), null))))
-      #if( $ownerEntity0 == $ownerClaim0 || $ownerClaimsList0.contains($ownerEntity0) )
+      #if( $ownerEntity0 == $ownerClaim0 || (!$ownerEntity0.contains("::") && $ownerClaimsList0.contains($ownerEntity0)) )
         #set( $isAuthorized = true )
       #end
     #end
@@ -280,7 +280,7 @@ describe('subscription disabled and userPools configured', () => {
       #set( $ownerClaimsList0 = [] )
       $util.qr($ownerClaimsList0.add($util.defaultIfNull($ctx.identity.claims.get("sub"), null)))
       $util.qr($ownerClaimsList0.add($util.defaultIfNull($ctx.identity.claims.get("username"), $util.defaultIfNull($ctx.identity.claims.get("cognito:username"), null))))
-      #if( $ownerEntity0 == $ownerClaim0 || $ownerClaimsList0.contains($ownerEntity0) )
+      #if( $ownerEntity0 == $ownerClaim0 || (!$ownerEntity0.contains("::") && $ownerClaimsList0.contains($ownerEntity0)) )
         #set( $isAuthorized = true )
       #end
     #end
@@ -509,7 +509,7 @@ describe('with identity claim feature flag disabled', () => {
     #if( !$util.isNull($ownerClaim0) )
 
       #set( $ownerClaimsList0 = [] )
-      #if( $ownerEntity0 == $ownerClaim0 || $ownerClaimsList0.contains($ownerEntity0) )
+      #if( $ownerEntity0 == $ownerClaim0 || (!$ownerEntity0.contains("::") && $ownerClaimsList0.contains($ownerEntity0)) )
         #set( $isAuthorized = true )
       #end
     #end
@@ -601,7 +601,7 @@ describe('with identity claim feature flag disabled', () => {
     #if( !$util.isNull($ownerClaim0) )
 
       #set( $ownerClaimsList0 = [] )
-      #if( $ownerEntity0 == $ownerClaim0 || $ownerClaimsList0.contains($ownerEntity0) )
+      #if( $ownerEntity0 == $ownerClaim0 || (!$ownerEntity0.contains("::") && $ownerClaimsList0.contains($ownerEntity0)) )
         #set( $isAuthorized = true )
       #end
     #end

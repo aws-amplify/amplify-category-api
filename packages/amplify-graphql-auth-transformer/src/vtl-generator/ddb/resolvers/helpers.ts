@@ -253,6 +253,35 @@ export const generateOwnerClaimListExpression = (claim: string, refName: string)
 };
 
 /**
+ * Builds the owner-match condition used by the owner @auth resolvers.
+ *
+ * The stored owner value is authorized when it equals the caller's full identity
+ * claim (`ownerClaimRef`, e.g. the composite `<sub>::<username>`). For backward
+ * compatibility with records written before the composite format, a legacy
+ * fallback also authorizes when the stored value equals one of the caller's
+ * individual raw claims (`ownerClaimsListRef`, e.g. `[sub, username]`).
+ *
+ * That fallback must only apply to legacy, non-composite owner values. A stored
+ * value that is itself in composite form (`<sub>::<username>`) must match the
+ * caller's own composite only, never a single raw claim -- otherwise a different
+ * principal can register a raw username equal to the victim's entire composite
+ * owner string and be authorized. The `!ownerEntity.contains(delimiter)` guard
+ * restricts the raw-claim fallback to non-composite stored values, closing that
+ * collision while preserving legacy access (a legacy owner value never contains
+ * the delimiter).
+ */
+export const generateOwnerMatchCondition = (ownerEntityRef: string, ownerClaimRef: string, ownerClaimsListRef: string): Expression =>
+  or([
+    equals(ref(ownerEntityRef), ref(ownerClaimRef)),
+    parens(
+      and([
+        not(methodCall(ref(`${ownerEntityRef}.contains`), str(IDENTITY_CLAIM_DELIMITER))),
+        methodCall(ref(`${ownerClaimsListRef}.contains`), ref(ownerEntityRef)),
+      ]),
+    ),
+  ]);
+
+/**
  * Creates generate owner claim expression owner
  */
 export const generateOwnerClaimExpression = (ownerClaim: string, refName: string): Expression => {
