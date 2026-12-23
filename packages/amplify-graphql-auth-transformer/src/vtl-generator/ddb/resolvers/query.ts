@@ -46,6 +46,7 @@ import {
   emptyPayload,
   generateOwnerClaimExpression,
   generateOwnerClaimListExpression,
+  generateOwnerMatchCondition,
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
 } from './helpers';
@@ -98,12 +99,7 @@ const generateAuthOnRelationalModelQueryExpression = (
             ifElse(
               and([
                 parens(not(ref(`util.isNull($ctx.${claim}.${field})`))),
-                parens(
-                  or([
-                    parens(equals(ref(`ctx.${claim}.${field}`), ref(`primaryRole${idx}`))),
-                    methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.${claim}.${field}`)),
-                  ]),
-                ),
+                parens(generateOwnerMatchCondition(`ctx.${claim}.${field}`, `primaryRole${idx}`, `ownerClaimsList${idx}`)),
               ]),
               compoundExpression([
                 set(ref(IS_AUTHORIZED_FLAG), bool(true)),
@@ -177,7 +173,14 @@ const generateAuthOnModelQueryExpression = (
                       parens(
                         or([
                           parens(equals(ref(`${role.entity}Claim`), ref(`ctx.args.${role.entity}`))),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
+                          // The caller's own composite claim was normalized into this list above.
+                          methodCall(ref(`${role.entity}Claim.contains`), ref(`ctx.args.${role.entity}`)),
+                          parens(
+                            and([
+                              not(methodCall(ref(`ctx.args.${role.entity}.contains`), str(IDENTITY_CLAIM_DELIMITER))),
+                              methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
+                            ]),
+                          ),
                         ]),
                       ),
                     ),
@@ -191,8 +194,17 @@ const generateAuthOnModelQueryExpression = (
                               methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
                             ),
                             methodCall(
-                              ref(`ownerClaimsList${idx}.contains`),
+                              ref(`${role.entity}Claim.contains`),
                               methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                            ),
+                            parens(
+                              and([
+                                not(methodCall(ref(`ctx.args.${role.entity}.get("eq").contains`), str(IDENTITY_CLAIM_DELIMITER))),
+                                methodCall(
+                                  ref(`ownerClaimsList${idx}.contains`),
+                                  methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                                ),
+                              ]),
                             ),
                           ]),
                         ),
@@ -203,7 +215,15 @@ const generateAuthOnModelQueryExpression = (
                           set(ref('entityValues'), raw('0')),
                           forEach(ref(`argEntity`), ref(`ctx.args.${role.entity}.get("eq")`), [
                             iff(
-                              methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
+                              or([
+                                methodCall(ref(`${role.entity}Claim.contains`), ref('argEntity')),
+                                parens(
+                                  and([
+                                    not(methodCall(ref('argEntity.contains'), str(IDENTITY_CLAIM_DELIMITER))),
+                                    methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
+                                  ]),
+                                ),
+                              ]),
                               set(ref('entityValues'), raw('$entityValues + 1')),
                             ),
                           ]),
@@ -292,7 +312,14 @@ const generateAuthOnModelQueryExpression = (
                       parens(
                         or([
                           parens(equals(ref(`${role.entity}Claim`), ref(`ctx.args.${role.entity}`))),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
+                          // The caller's own composite claim was normalized into this list above.
+                          methodCall(ref(`${role.entity}Claim.contains`), ref(`ctx.args.${role.entity}`)),
+                          parens(
+                            and([
+                              not(methodCall(ref(`ctx.args.${role.entity}.contains`), str(IDENTITY_CLAIM_DELIMITER))),
+                              methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
+                            ]),
+                          ),
                         ]),
                       ),
                     ),
@@ -308,8 +335,17 @@ const generateAuthOnModelQueryExpression = (
                               methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
                             ),
                             methodCall(
-                              ref(`ownerClaimsList${idx}.contains`),
+                              ref(`${role.entity}Claim.contains`),
                               methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                            ),
+                            parens(
+                              and([
+                                not(methodCall(ref(`ctx.args.${role.entity}.get("eq").contains`), str(IDENTITY_CLAIM_DELIMITER))),
+                                methodCall(
+                                  ref(`ownerClaimsList${idx}.contains`),
+                                  methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                                ),
+                              ]),
                             ),
                           ]),
                         ),
@@ -320,7 +356,15 @@ const generateAuthOnModelQueryExpression = (
                           set(ref('entityValues'), raw('0')),
                           forEach(ref(`argEntity`), ref(`ctx.args.${role.entity}.get("eq")`), [
                             iff(
-                              methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
+                              or([
+                                methodCall(ref(`${role.entity}Claim.contains`), ref('argEntity')),
+                                parens(
+                                  and([
+                                    not(methodCall(ref('argEntity.contains'), str(IDENTITY_CLAIM_DELIMITER))),
+                                    methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
+                                  ]),
+                                ),
+                              ]),
                               set(ref('entityValues'), raw('$entityValues + 1')),
                             ),
                           ]),
@@ -451,7 +495,10 @@ const generateAuthFilter = (roles: Array<RoleDefinition>, fields: ReadonlyArray<
             ...[
               set(ref(`role${idx}_${secIdx}`), getOwnerClaim(claim)),
               iff(
-                not(methodCall(ref('util.isNull'), ref(`role${idx}_${secIdx}`))),
+                and([
+                  not(methodCall(ref('util.isNull'), ref(`role${idx}_${secIdx}`))),
+                  not(methodCall(ref(`role${idx}_${secIdx}.contains`), str(IDENTITY_CLAIM_DELIMITER))),
+                ]),
                 qref(methodCall(ref('authFilter.add'), raw(`{"${role.entity}": { "${ownerCondition}": $role${idx}_${secIdx} }}`))),
               ),
             ],
