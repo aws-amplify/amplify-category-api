@@ -16,7 +16,6 @@ import {
   not,
   nul,
   ifElse,
-  or,
   and,
   qref,
   obj,
@@ -43,6 +42,7 @@ import {
   iamCheck,
   generateOwnerClaimExpression,
   generateOwnerClaimListExpression,
+  generateOwnerMatchCondition,
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
   generateIAMAccessCheck,
@@ -228,10 +228,7 @@ const dynamicGroupRoleExpression = (roles: Array<RoleDefinition>, fields: Readon
                   ? [
                       forEach(ref('allowedOwner'), ref(`ownerEntity${idx}`), [
                         iff(
-                          or([
-                            equals(ref('allowedOwner'), ref(`ownerClaim${idx}`)),
-                            methodCall(ref(`ownerClaimsList${idx}.contains`), ref('allowedOwner')),
-                          ]),
+                          generateOwnerMatchCondition('allowedOwner', `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                           compoundExpression([
                             qref(methodCall(ref(`${READABLE_FIELDS}.addAll`), ref(`ownerReadableFields${idx}`))),
                             set(ref(IS_AUTHORIZED_FLAG), bool(true)),
@@ -241,10 +238,7 @@ const dynamicGroupRoleExpression = (roles: Array<RoleDefinition>, fields: Readon
                     ]
                   : [
                       iff(
-                        or([
-                          equals(ref(`ownerEntity${idx}`), ref(`ownerClaim${idx}`)),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ownerEntity${idx}`)),
-                        ]),
+                        generateOwnerMatchCondition(`ownerEntity${idx}`, `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                         compoundExpression([
                           qref(methodCall(ref(`${READABLE_FIELDS}.addAll`), ref(`ownerReadableFields${idx}`))),
                           set(ref(IS_AUTHORIZED_FLAG), bool(true)),

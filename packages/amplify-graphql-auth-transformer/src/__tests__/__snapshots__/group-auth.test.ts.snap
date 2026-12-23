@@ -20,13 +20,13 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
     $util.qr($ownerClaimsList0.addAll($groupClaim))
     #if( !$util.isNull($ctx.args.group) )
       #if( $util.isString($ctx.args.group) )
-        #set( $groupCondition = (($groupClaim == $ctx.args.group) || $ownerClaimsList0.contains($ctx.args.group)) )
+        #set( $groupCondition = (($groupClaim == $ctx.args.group) || $groupClaim.contains($ctx.args.group) || (!$ctx.args.group.contains(\\"::\\") && $ownerClaimsList0.contains($ctx.args.group))) )
       #else
-        #set( $groupCondition = ($groupClaim == $util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null) || $ownerClaimsList0.contains($util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null))) )
+        #set( $groupCondition = ($groupClaim == $util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null) || $groupClaim.contains($util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null)) || (!$ctx.args.group.get(\\"eq\\").contains(\\"::\\") && $ownerClaimsList0.contains($util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null)))) )
         #if( !$groupCondition )
           #set( $entityValues = 0 )
           #foreach( $argEntity in $ctx.args.group.get(\\"eq\\") )
-            #if( $ownerClaimsList0.contains($argEntity) )
+            #if( $groupClaim.contains($argEntity) || (!$argEntity.contains(\\"::\\") && $ownerClaimsList0.contains($argEntity)) )
               #set( $entityValues = $entityValues + 1 )
             #end
           #end
@@ -87,13 +87,13 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
     $util.qr($ownerClaimsList0.addAll($groupClaim))
     #if( !$util.isNull($ctx.args.group) )
       #if( $util.isString($ctx.args.group) )
-        #set( $groupCondition = (($groupClaim == $ctx.args.group) || $ownerClaimsList0.contains($ctx.args.group)) )
+        #set( $groupCondition = (($groupClaim == $ctx.args.group) || $groupClaim.contains($ctx.args.group) || (!$ctx.args.group.contains(\\"::\\") && $ownerClaimsList0.contains($ctx.args.group))) )
       #else
-        #set( $groupCondition = ($groupClaim == $util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null) || $ownerClaimsList0.contains($util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null))) )
+        #set( $groupCondition = ($groupClaim == $util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null) || $groupClaim.contains($util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null)) || (!$ctx.args.group.get(\\"eq\\").contains(\\"::\\") && $ownerClaimsList0.contains($util.defaultIfNull($ctx.args.group.get(\\"eq\\"), null)))) )
         #if( !$groupCondition )
           #set( $entityValues = 0 )
           #foreach( $argEntity in $ctx.args.group.get(\\"eq\\") )
-            #if( $ownerClaimsList0.contains($argEntity) )
+            #if( $groupClaim.contains($argEntity) || (!$argEntity.contains(\\"::\\") && $ownerClaimsList0.contains($argEntity)) )
               #set( $entityValues = $entityValues + 1 )
             #end
           #end
