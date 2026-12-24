@@ -7,9 +7,19 @@ $util.qr($ctx.stash.put("hasAuth", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #if( $util.authType() == "IAM Authorization" )
-  #set( $userArnWithTrailingSlash = "\${ctx.identity.userArn}/" )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(":assumed-role/\${adminRole}/") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
@@ -37,9 +47,19 @@ $util.qr($ctx.stash.put("hasAuth", true))
 #set( $isAuthorized = false )
 #set( $allowedFields = [] )
 #if( $util.authType() == "IAM Authorization" )
-  #set( $userArnWithTrailingSlash = "\${ctx.identity.userArn}/" )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(":assumed-role/\${adminRole}/") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       #return($util.toJson({}))
     #end
   #end
