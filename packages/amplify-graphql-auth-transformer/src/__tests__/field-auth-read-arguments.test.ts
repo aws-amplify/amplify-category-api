@@ -22,7 +22,18 @@ const authConfig: AppSyncAuthConfiguration = {
   ],
 };
 
-const transform = (schema: string, withSync = false): Record<string, string> =>
+// Each schema (with or without sync) is transformed once and its resolvers shared by every describe that uses it: a full
+// transform with @searchable is heavy, and this suite runs in band with the rest of the package's tests.
+const transformCache = new Map<string, Record<string, string>>();
+const transform = (schema: string, withSync = false): Record<string, string> => {
+  const key = `${withSync}:${schema}`;
+  if (!transformCache.has(key)) {
+    transformCache.set(key, runTransform(schema, withSync));
+  }
+  return transformCache.get(key)!;
+};
+
+const runTransform = (schema: string, withSync: boolean): Record<string, string> =>
   testTransform({
     schema,
     authConfig,

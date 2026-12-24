@@ -1,9 +1,8 @@
-import {
-  AmplifyAppSyncSimulator,
-  AmplifyAppSyncSimulatorAuthenticationType,
-  AppSyncGraphQLExecutionContext,
-  VelocityTemplate,
-} from '@aws-amplify/amplify-appsync-simulator';
+import type { AmplifyAppSyncSimulator, AppSyncGraphQLExecutionContext } from '@aws-amplify/amplify-appsync-simulator';
+// Deep imports load only the velocity engine. The package index also loads the simulator's server and data loaders (express,
+// the whole aws-sdk), which these tests do not use and which add to the heap of the in-band unit test run.
+import { AmplifyAppSyncSimulatorAuthenticationType } from '@aws-amplify/amplify-appsync-simulator/lib/type-definition';
+import { VelocityTemplate } from '@aws-amplify/amplify-appsync-simulator/lib/velocity';
 
 /**
  * Renders generated auth functions in the AppSync simulator's velocity engine, for allow / deny tests of the field-level read
@@ -42,24 +41,12 @@ const AUTH_TYPE: Record<Caller['kind'], string> = {
   iam: 'IAM Authorization',
 };
 
-let simulator: AmplifyAppSyncSimulator | undefined;
-const getSimulator = (): AmplifyAppSyncSimulator => {
-  if (!simulator) {
-    simulator = new AmplifyAppSyncSimulator();
-    simulator.init({
-      schema: { content: 'type Query { noop: String }' },
-      appSync: {
-        name: 'fieldAuthHarness',
-        defaultAuthenticationType: {
-          authenticationType: AmplifyAppSyncSimulatorAuthenticationType.AMAZON_COGNITO_USER_POOLS,
-          cognitoUserPoolConfig: {},
-        },
-        additionalAuthenticationProviders: [],
-      },
-    });
-  }
-  return simulator;
-};
+// The velocity engine reads only `appSyncConfig.defaultAuthenticationType` from the simulator, so a stub stands in for a full one.
+const simulatorContext = {
+  appSyncConfig: {
+    defaultAuthenticationType: { authenticationType: AmplifyAppSyncSimulatorAuthenticationType.AMAZON_COGNITO_USER_POOLS },
+  },
+} as unknown as AmplifyAppSyncSimulator;
 
 export const subOf = (username: string): string => `sub-${username}`;
 
@@ -125,7 +112,7 @@ export const renderAuth = (template: string, caller: Caller, args: Record<string
     throw new Error('template not found');
   }
   const content = template.split('$util.authType()').join('$ctx.stash.harnessAuthType');
-  const vtl = new VelocityTemplate({ content }, getSimulator());
+  const vtl = new VelocityTemplate({ content }, simulatorContext);
   const stash = {
     harnessAuthType: AUTH_TYPE[caller.kind],
     authRole: AUTH_ROLE,
