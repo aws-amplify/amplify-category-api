@@ -15,9 +15,10 @@ export interface RoleDefinition {
   areAllFieldsAllowed?: boolean;
   areAllFieldsNullAllowed?: boolean;
   isEntityList?: boolean;
-  // Fields this role may READ. Update/delete auth accumulates these per matched
-  // role; a field named in a mutation `condition` must be one of them. Read
-  // permission is distinct from `allowedFields` (write).
+  // Fields this role may READ. Query, search and subscription auth accumulates
+  // these per matched role; a field named in a query `filter`, key condition or
+  // search `sort` must be one of them. Read permission is distinct from
+  // `allowedFields` (write).
   readableFields?: Array<string>;
 }
 

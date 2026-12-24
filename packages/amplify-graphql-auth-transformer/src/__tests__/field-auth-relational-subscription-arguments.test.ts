@@ -4,11 +4,11 @@ import { BelongsToTransformer, HasManyTransformer } from '@aws-amplify/graphql-r
 import { testTransform } from '@aws-amplify/graphql-transformer-test-utils';
 import { AppSyncAuthConfiguration } from '@aws-amplify/graphql-transformer-interfaces';
 import { AuthTransformer } from '../graphql-auth-transformer';
+import { authFilterFields, renderAuth } from './field-auth-vtl-harness';
 
 /**
- * Field-level read rules of the related model apply to the `filter` and key condition arguments of a connection field,
- * and the read rules of a model apply to the `filter` argument of its subscriptions. The rendered behaviour is checked in
- * the VTL harness; these tests pin the generated templates.
+ * Field-level read rules of the related model apply to the `filter` and key condition arguments of a connection field.
+ * These tests render the generated auth functions in the AppSync simulator.
  */
 const authConfig: AppSyncAuthConfiguration = {
   defaultAuthentication: { authenticationType: 'AMAZON_COGNITO_USER_POOLS' },
@@ -29,99 +29,75 @@ const transform = (schema: string): Record<string, string> =>
     ],
   }).resolvers;
 
-const deptSchema = (patientAuth: string): string => `
-  type Dept @model @auth(rules: [{ allow: public, provider: apiKey, operations: [read] }, { allow: owner }]) {
+const RELATED_AUTH =
+  '@auth(rules: [{ allow: public, provider: apiKey, operations: [read] }, { allow: owner }, { allow: groups, groups: ["Viewer", "Doctors"], operations: [read] }])';
+const SSN_AUTH = '@auth(rules: [{ allow: owner }, { allow: groups, groups: ["Doctors"], operations: [read] }])';
+
+// `pats` is an index based @hasMany (`indexName` + `fields`), `recs` a fields based @hasMany on the related primary key, and
+// `visits` a references based @hasMany. `pats` and `recs` take a composite sort key argument that includes `ssn`.
+const deptSchema = `
+  type Dept @model ${RELATED_AUTH} {
     id: ID!
     name: String
     owner: String
     pats: [Patient] @hasMany(indexName: "byDept", fields: ["id"])
+    recs: [Rec] @hasMany(fields: ["id"])
     visits: [Visit] @hasMany(references: ["deptId"])
   }
-  type Patient @model @auth(rules: [{ allow: public, provider: apiKey, operations: [read] }, { allow: owner }]) {
+  type Patient @model ${RELATED_AUTH} {
     id: ID!
     name: String
-    deptId: ID @index(name: "byDept", sortKeyFields: ["ssn"])
-    ssn: String ${patientAuth}
+    deptId: ID @index(name: "byDept", sortKeyFields: ["ssn", "name"])
+    ssn: String ${SSN_AUTH}
     owner: String
   }
-  type Visit @model @auth(rules: [{ allow: public, provider: apiKey, operations: [read] }, { allow: owner }]) {
+  type Rec @model(subscriptions: { level: off }) ${RELATED_AUTH} {
+    deptId: ID! @primaryKey(sortKeyFields: ["ssn", "name"])
+    ssn: String! ${SSN_AUTH}
+    name: String!
+    owner: String
+  }
+  type Visit @model ${RELATED_AUTH} {
     id: ID!
     deptId: ID
     dept: Dept @belongsTo(references: ["deptId"])
-    ssn: String ${patientAuth}
+    ssn: String ${SSN_AUTH}
     owner: String
   }`;
 
-const FILTER_CHECK = '$util.toJson($ctx.args.filter)';
+const apiKey = { kind: 'apiKey' } as const;
+const doctor = { kind: 'userPools', username: 'doc', groups: ['Viewer', 'Doctors'] } as const;
+const viewer = { kind: 'userPools', username: 'vic', groups: ['Viewer'] } as const;
+const SSN_FILTER = { filter: { ssn: { eq: '123-45-6789' } } };
 
 describe('relational connection fields', () => {
-  const resolvers = transform(deptSchema('@auth(rules: [{ allow: owner }])'));
+  const resolvers = transform(deptSchema);
 
-  test.each(['Dept.pats', 'Dept.visits'])('%s rejects a restricted field of the related model in filter', (field) => {
+  test.each(['Dept.pats', 'Dept.recs', 'Dept.visits'])('%s filter on a restricted field of the related model', (field) => {
     const vtl = resolvers[`${field}.auth.1.req.vtl`];
-    expect(vtl).toContain('#set( $readableFields = [] )');
-    expect(vtl).toContain(FILTER_CHECK);
-    expect(vtl).toContain('#set( $restrictedFilterFields = ["ssn"] )');
-    expect(vtl).toMatch(
-      /#if\( !\$readableFields\.contains\(\$restrictedFilterField\) && \$filterJson\.contains\(\$restrictedFilterKey\) \)\s+\$util\.unauthorized\(\)/,
-    );
+    expect(renderAuth(vtl, apiKey, SSN_FILTER).authorized).toBe(false);
+    expect(renderAuth(vtl, apiKey, { filter: { or: [{ owner: { eq: 'x' } }, { not: { ssn: { eq: '1' } } }] } }).authorized).toBe(false);
+    expect(renderAuth(vtl, apiKey, { filter: { owner: { eq: 'x' } } }).authorized).toBe(true);
+    expect(renderAuth(vtl, doctor, SSN_FILTER).authorized).toBe(true);
+    const narrowed = renderAuth(vtl, viewer, SSN_FILTER);
+    expect(narrowed.authorized).toBe(true);
+    expect(authFilterFields(narrowed.authFilter)).toEqual(['owner']);
   });
 
-  test('the check runs after the existing authorization guard', () => {
-    const vtl = resolvers['Dept.pats.auth.1.req.vtl'];
-    expect(vtl.indexOf('$util.unauthorized()')).toBeLessThan(vtl.indexOf(FILTER_CHECK));
+  test.each(['Dept.pats', 'Dept.recs'])('%s composite sort key argument that includes a restricted field', (field) => {
+    const vtl = resolvers[`${field}.auth.1.req.vtl`];
+    const keyCondition = { ssnName: { eq: { ssn: '123-45-6789', name: 'x' } } };
+    expect(renderAuth(vtl, apiKey, keyCondition).authorized).toBe(false);
+    expect(renderAuth(vtl, apiKey, {}).authorized).toBe(true);
+    expect(renderAuth(vtl, doctor, keyCondition).authorized).toBe(true);
+    const narrowed = renderAuth(vtl, viewer, keyCondition);
+    expect(narrowed.authorized).toBe(true);
+    expect(authFilterFields(narrowed.authFilter)).toEqual(['owner']);
   });
 
-  test('a restricted sort key argument of an index based connection is rejected', () => {
-    const vtl = resolvers['Dept.pats.auth.1.req.vtl'];
-    expect(vtl).toMatch(/#if\( !\$util\.isNull\(\$ctx\.args\.ssn\) && !\$readableFields\.contains\("ssn"\) \)\s+\$util\.unauthorized\(\)/);
-  });
-
-  test('api key can read nothing restricted, the owner role can read ssn', () => {
-    const vtl = resolvers['Dept.pats.auth.1.req.vtl'];
-    expect(vtl).toContain('$readableFields.addAll([])');
-    expect(vtl).toContain('$readableFields.addAll(["ssn"])');
-  });
-
-  test('a related model without field-level auth is unchanged', () => {
-    const plain = transform(deptSchema(''));
-    ['Dept.pats.auth.1.req.vtl', 'Dept.visits.auth.1.req.vtl'].forEach((key) => {
-      expect(plain[key]).not.toContain('readableFields');
-      expect(plain[key]).not.toContain('restrictedFilterFields');
-    });
-  });
-});
-
-describe('subscriptions', () => {
-  const patientSchema = `
-    type Patient @model @auth(rules: [{ allow: public, provider: apiKey, operations: [read] }, { allow: owner }]) {
-      id: ID!
-      name: String
-      ssn: String @auth(rules: [{ allow: owner }])
-      owner: String
-    }`;
-
-  test.each(['onCreatePatient', 'onUpdatePatient', 'onDeletePatient'])('%s rejects a restricted field in filter', (field) => {
-    const vtl = transform(patientSchema)[`Subscription.${field}.auth.1.req.vtl`];
-    expect(vtl).toContain('#set( $userSubscriptionFilter = $ctx.args.filter )');
-    expect(vtl).toContain('$util.toJson($userSubscriptionFilter)');
-    expect(vtl).toContain('#set( $restrictedFilterFields = ["ssn"] )');
-    expect(vtl).toContain('$readableFields.addAll(["ssn"])');
-  });
-
-  test('the check uses the caller filter, before the owner runtime filter is merged into ctx.args.filter', () => {
-    const vtl = transform(patientSchema)['Subscription.onCreatePatient.auth.1.req.vtl'];
-    expect(vtl.indexOf('$userSubscriptionFilter = $ctx.args.filter')).toBeLessThan(vtl.indexOf('#set( $ctx.args.filter ='));
-    expect(vtl.indexOf('$util.toJson($userSubscriptionFilter)')).toBeGreaterThan(vtl.indexOf('#set( $ctx.args.filter ='));
-  });
-
-  test('a model without field-level auth is unchanged', () => {
-    const vtl = transform(`
-      type Plain @model @auth(rules: [{ allow: owner }]) {
-        id: ID!
-        owner: String
-      }`)['Subscription.onCreatePlain.auth.1.req.vtl'];
-    expect(vtl).not.toContain('readableFields');
-    expect(vtl).not.toContain('userSubscriptionFilter');
+  test('a related model without restricted fields is unchanged', () => {
+    const vtl = transform(deptSchema.split(SSN_AUTH).join(''))['Dept.pats.auth.1.req.vtl'];
+    expect(vtl).not.toContain('referencedRestrictedFields');
+    expect(renderAuth(vtl, apiKey, SSN_FILTER).authorized).toBe(true);
   });
 });
