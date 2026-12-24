@@ -4,13 +4,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -66,13 +85,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -128,13 +166,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -167,13 +224,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -228,13 +304,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -289,13 +384,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -327,13 +441,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -387,13 +520,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -447,13 +599,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -484,13 +655,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -544,13 +734,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -604,13 +813,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -641,13 +869,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -703,13 +950,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -765,13 +1031,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -804,13 +1089,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -866,13 +1170,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -928,13 +1251,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -967,13 +1309,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1036,13 +1397,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1105,13 +1485,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1151,13 +1550,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1214,13 +1632,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1277,13 +1714,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1317,13 +1773,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1380,13 +1855,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1443,13 +1937,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -1483,13 +1996,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "custom",
@@ -1543,13 +2075,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "custom",
@@ -1603,13 +2154,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "custom",
@@ -1640,13 +2210,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -1702,13 +2291,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -1764,13 +2372,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -1803,13 +2430,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -1864,13 +2510,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -1925,13 +2590,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "public",
@@ -1963,13 +2647,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -2023,13 +2726,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -2083,13 +2805,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "private",
@@ -2120,13 +2861,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -2183,13 +2943,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -2246,13 +3025,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -2286,13 +3084,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -2349,13 +3166,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -2412,13 +3248,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "owner",
@@ -2452,13 +3307,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2521,13 +3395,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2590,13 +3483,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2636,13 +3548,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2699,13 +3630,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2762,13 +3712,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2802,13 +3771,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2865,13 +3853,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
@@ -2928,13 +3935,32 @@ exports[`Verify RDS Model level Auth rules on mutations: should successfully tra
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put("hasAuth", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == "IAM Authorization" )
+  #set( $matchedAdminRoles = [] )
+  #set( $callerArn = "\${ctx.identity.userArn}" )
+#set( $callerRole = "" )
+#set( $callerRoleWithSession = "" )
+#set( $callerArnParts = $callerArn.split(":") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split("/") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == "assumed-role" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = "\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}" )
+  #end
+#end
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $callerRole != "" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   "provider": "iam",
   "type": "admin",
   "strict": false,
-  "roles": $ctx.stash.adminRoles
+  "roles": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   "type": "groups",
