@@ -1828,9 +1828,19 @@ exports[`rds simple model with apiKey and iam access 1`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -1882,9 +1892,19 @@ exports[`rds simple model with apiKey and iam access 3`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -1936,9 +1956,19 @@ exports[`rds simple model with apiKey and iam access 5`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -1990,9 +2020,19 @@ exports[`rds simple model with apiKey and iam access 7`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2044,9 +2084,19 @@ exports[`rds simple model with apiKey and iam access 9`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2098,9 +2148,19 @@ exports[`rds simple model with apiKey and iam access 11`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2157,9 +2217,19 @@ exports[`rds simple model with apiKey and iam access 13`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2216,9 +2286,19 @@ exports[`rds simple model with apiKey and iam access 15`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2271,9 +2351,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2317,9 +2407,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2363,9 +2463,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2409,9 +2519,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2455,9 +2575,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2501,9 +2631,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2552,9 +2692,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2603,9 +2753,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2658,9 +2818,19 @@ exports[`rds simple model with iam provider and iam access 1`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2713,9 +2883,19 @@ exports[`rds simple model with iam provider and iam access 3`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2768,9 +2948,19 @@ exports[`rds simple model with iam provider and iam access 5`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2823,9 +3013,19 @@ exports[`rds simple model with iam provider and iam access 7`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2878,9 +3078,19 @@ exports[`rds simple model with iam provider and iam access 9`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2933,9 +3143,19 @@ exports[`rds simple model with iam provider and iam access 11`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -2993,9 +3213,19 @@ exports[`rds simple model with iam provider and iam access 13`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3053,9 +3283,19 @@ exports[`rds simple model with iam provider and iam access 15`] = `
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3113,9 +3353,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3168,9 +3418,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3223,9 +3483,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3278,9 +3548,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3333,9 +3613,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3388,9 +3678,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3448,9 +3748,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3508,9 +3818,19 @@ exports[`rds simple model with iam provider and iam access and non default AWS_I
   #set( $authRules = [] )
   #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
     #set( $matchedAdminRoles = [] )
-    #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+    #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
     #foreach( $adminRole in $ctx.stash.adminRoles )
-      #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
         $util.qr($matchedAdminRoles.add($adminRole))
       #end
     #end
@@ -3564,9 +3884,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3611,9 +3941,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3658,9 +3998,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3705,9 +4055,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3752,9 +4112,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3799,9 +4169,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3851,9 +4231,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3903,9 +4293,19 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
 #if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
   #set( $matchedAdminRoles = [] )
-  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #set( $callerArn = \\"\${ctx.identity.userArn}\\" )
+#set( $callerRole = \\"\\" )
+#set( $callerRoleWithSession = \\"\\" )
+#set( $callerArnParts = $callerArn.split(\\":\\") )
+#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == \\"arn\\" && $callerArnParts.get(2) == \\"sts\\" )
+  #set( $callerResourceParts = $callerArnParts.get(5).split(\\"/\\") )
+  #if( $callerResourceParts.size() == 3 && $callerResourceParts.get(0) == \\"assumed-role\\" )
+    #set( $callerRole = $callerResourceParts.get(1) )
+    #set( $callerRoleWithSession = \\"\${callerResourceParts.get(1)}/\${callerResourceParts.get(2)}\\" )
+  #end
+#end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end

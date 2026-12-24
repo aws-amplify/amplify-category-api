@@ -35,8 +35,8 @@ describe('SQL resolvers anchor admin role matching on the assumed-role name segm
   it.each(adminTemplates.map(([name, vtl]) => [name, vtl as string]))('%s never passes the raw adminRoles list to authRules', (_, vtl) => {
     expect(vtl).not.toContain('"roles": $ctx.stash.adminRoles');
     expect(vtl).toContain('"roles": $matchedAdminRoles');
-    // the `${adminRole}` sequence is a Velocity interpolation in the generated template, not a JavaScript placeholder
-    // eslint-disable-next-line no-template-curly-in-string
-    expect(vtl).toContain('$userArnWithTrailingSlash.contains(":assumed-role/${adminRole}/")');
+    expect(vtl).toContain('#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )');
+    expect(vtl).toContain('$callerResourceParts.get(0) == "assumed-role"');
+    expect(vtl).not.toContain('.contains(');
   });
 });
