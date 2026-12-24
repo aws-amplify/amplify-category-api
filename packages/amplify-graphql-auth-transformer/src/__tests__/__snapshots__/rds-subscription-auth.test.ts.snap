@@ -4,13 +4,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -57,13 +66,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -110,13 +128,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -163,13 +190,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -215,13 +251,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -267,13 +312,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -319,13 +373,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -370,13 +433,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -421,13 +493,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -472,13 +553,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -523,13 +613,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -574,13 +673,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -625,13 +733,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -678,13 +795,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -731,13 +857,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -784,13 +919,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -837,13 +981,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -890,13 +1043,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -943,13 +1105,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1002,13 +1173,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1061,13 +1241,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1120,13 +1309,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1174,13 +1372,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1228,13 +1435,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1282,13 +1498,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1336,13 +1561,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1390,13 +1624,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -1444,13 +1687,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"custom\\",
@@ -1495,13 +1747,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"custom\\",
@@ -1546,13 +1807,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"custom\\",
@@ -1597,13 +1867,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -1650,13 +1929,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -1703,13 +1991,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -1756,13 +2053,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -1808,13 +2114,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -1860,13 +2175,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"public\\",
@@ -1912,13 +2236,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -1963,13 +2296,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -2014,13 +2356,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"private\\",
@@ -2065,13 +2416,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -2119,13 +2479,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -2173,13 +2542,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -2227,13 +2605,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -2281,13 +2668,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -2335,13 +2731,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"owner\\",
@@ -2389,13 +2794,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2448,13 +2862,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2507,13 +2930,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2566,13 +2998,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2620,13 +3061,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2674,13 +3124,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2728,13 +3187,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2782,13 +3250,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",
@@ -2836,13 +3313,22 @@ exports[`Verify RDS Model level Auth rules on subscriptions: should successfully
 "## [Start] Authorization rules. **
 $util.qr($ctx.stash.put(\\"hasAuth\\", true))
 #set( $authRules = [] )
-#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 )
-  $util.qr($authRules.add({
+#if( $ctx.stash.adminRoles && $ctx.stash.adminRoles.size() > 0 && $util.authType() == \\"IAM Authorization\\" )
+  #set( $matchedAdminRoles = [] )
+  #set( $userArnWithTrailingSlash = \\"\${ctx.identity.userArn}/\\" )
+  #foreach( $adminRole in $ctx.stash.adminRoles )
+    #if( $userArnWithTrailingSlash.contains(\\":assumed-role/\${adminRole}/\\") && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+      $util.qr($matchedAdminRoles.add($adminRole))
+    #end
+  #end
+  #if( $matchedAdminRoles.size() > 0 )
+    $util.qr($authRules.add({
   \\"provider\\": \\"iam\\",
   \\"type\\": \\"admin\\",
   \\"strict\\": false,
-  \\"roles\\": $ctx.stash.adminRoles
+  \\"roles\\": $matchedAdminRoles
 }))
+  #end
 #end
 $util.qr($authRules.add({
   \\"type\\": \\"groups\\",

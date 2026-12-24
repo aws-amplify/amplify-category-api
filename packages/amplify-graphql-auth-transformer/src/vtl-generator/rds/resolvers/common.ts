@@ -10,6 +10,7 @@ import {
   list,
   methodCall,
   not,
+  notEquals,
   nul,
   obj,
   or,
@@ -27,6 +28,7 @@ import { FieldDefinitionNode } from 'graphql';
 import { OPERATION_KEY } from '@aws-amplify/graphql-model-transformer';
 import {
   API_KEY_AUTH_TYPE,
+  IAM_AUTH_TYPE,
   DEFAULT_UNIQUE_IDENTITY_CLAIM,
   IDENTITY_CLAIM_DELIMITER,
   isAuthProviderEqual,
@@ -58,20 +60,47 @@ export const generateAuthRulesFromRoles = (
   return expressions;
 };
 
+/**
+ * Admin roles are role-name shaped needles (`<RoleName>` or `<RoleName>/<SessionName>`). `$util.authRules` with `strict: false`
+ * matches a role as a substring of the full caller arn, and the session name of an assumed-role arn is chosen by the caller. So
+ * each needle is first anchored between `:assumed-role/` and `/` within a slash-terminated copy of the caller arn (the same check
+ * the DynamoDB resolvers use), and only the needles that pass are handed to `$util.authRules`. A session name cannot contain `/`
+ * or `:`, so `:assumed-role/` appears exactly once in a real assumed-role arn.
+ */
 const getIamAdminRoleExpression = (): Expression =>
   iff(
-    and([ref('ctx.stash.adminRoles'), ref('ctx.stash.adminRoles.size() > 0')]),
-    qref(
-      methodCall(
-        ref('authRules.add'),
-        obj({
-          provider: str('iam'),
-          type: str('admin'),
-          strict: bool(false),
-          roles: ref('ctx.stash.adminRoles'),
-        }),
+    and([ref('ctx.stash.adminRoles'), ref('ctx.stash.adminRoles.size() > 0'), equals(ref('util.authType()'), str(IAM_AUTH_TYPE))]),
+    compoundExpression([
+      set(ref('matchedAdminRoles'), list([])),
+      // the `${...}` sequences here are Velocity interpolations evaluated by AppSync, not JavaScript template placeholders
+      // eslint-disable-next-line no-template-curly-in-string
+      set(ref('userArnWithTrailingSlash'), str('${ctx.identity.userArn}/')),
+      forEach(/* for */ ref('adminRole'), /* in */ ref('ctx.stash.adminRoles'), [
+        iff(
+          and([
+            // eslint-disable-next-line no-template-curly-in-string
+            methodCall(ref('userArnWithTrailingSlash.contains'), str(':assumed-role/${adminRole}/')),
+            notEquals(ref('ctx.identity.userArn'), ref('ctx.stash.authRole')),
+            notEquals(ref('ctx.identity.userArn'), ref('ctx.stash.unauthRole')),
+          ]),
+          qref(methodCall(ref('matchedAdminRoles.add'), ref('adminRole'))),
+        ),
+      ]),
+      iff(
+        ref('matchedAdminRoles.size() > 0'),
+        qref(
+          methodCall(
+            ref('authRules.add'),
+            obj({
+              provider: str('iam'),
+              type: str('admin'),
+              strict: bool(false),
+              roles: ref('matchedAdminRoles'),
+            }),
+          ),
+        ),
       ),
-    ),
+    ]),
   );
 
 const convertAuthRoleToVtl = (
