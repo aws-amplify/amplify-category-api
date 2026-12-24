@@ -31,6 +31,7 @@ import {
   fieldIsList,
   API_KEY_AUTH_TYPE,
   IAM_AUTH_TYPE,
+  READABLE_FIELDS,
 } from '../../../utils';
 import { setHasAuthExpression } from '../../common';
 import {
@@ -44,6 +45,17 @@ import {
   generateInvalidClaimsCondition,
   generateIAMAccessCheck,
 } from './helpers';
+import {
+  DynamicRoleEligibility,
+  REFERENCED_FIELDS,
+  generateDeniedFieldsExpression,
+  generateDynamicRoleEligibility,
+  generateIamReadableExpression,
+  generateReferencedFieldsExpression,
+  generateSingleRoleReadableExpression,
+  generateStaticReadableExpression,
+  guardDynamicRole,
+} from './query';
 
 const allowedAggFieldsList = 'allowedAggFields';
 const aggFieldsFilterMap = 'aggFieldsFilterMap';
@@ -166,6 +178,7 @@ const generateAuthFilter = (
   roles: Array<RoleDefinition>,
   fields: ReadonlyArray<FieldDefinitionNode>,
   allowedAggFields: Array<string>,
+  eligibility?: DynamicRoleEligibility,
 ): Array<Expression> => {
   const filterExpression = new Array<Expression>();
   const aggFieldMap: Record<string, Array<string>> = {};
@@ -202,7 +215,7 @@ const generateAuthFilter = (
                 }),
               }),
             ),
-            qref(methodCall(ref(`${authFilterConditionsRefName}.add`), ref(`owner${idx}`))),
+            ...guardDynamicRole(eligibility, role, [qref(methodCall(ref(`${authFilterConditionsRefName}.add`), ref(`owner${idx}`)))]),
           ]),
         ),
       );
@@ -231,7 +244,7 @@ const generateAuthFilter = (
                 }),
               }),
             ),
-            qref(methodCall(ref(`${authFilterConditionsRefName}.add`), ref(`group${idx}`))),
+            ...guardDynamicRole(eligibility, role, [qref(methodCall(ref(`${authFilterConditionsRefName}.add`), ref(`group${idx}`)))]),
           ]),
         ),
       );
@@ -265,55 +278,109 @@ const generateAuthFilter = (
 };
 
 /**
+ * Adds the restricted fields named in the `sort` argument to `$referencedRestrictedFields`. The search response `nextToken`
+ * carries the sort values of the last result, so sorting on a field reveals its value like filtering on it does.
+ */
+const generateReferencedSortFieldsExpression = (restrictedFields: ReadonlyArray<string>): Array<Expression> => {
+  if (restrictedFields.length === 0) {
+    return [];
+  }
+  return [
+    iff(
+      not(methodCall(ref('util.isNullOrEmpty'), ref('ctx.args.sort'))),
+      compoundExpression([
+        set(ref('restrictedSortFields'), raw(JSON.stringify(restrictedFields))),
+        forEach(ref('sortItem'), ref('ctx.args.sort'), [
+          iff(
+            and([
+              not(methodCall(ref('util.isNullOrEmpty'), ref('sortItem.field'))),
+              methodCall(ref('restrictedSortFields.contains'), ref('sortItem.field')),
+            ]),
+            qref(methodCall(ref(`${REFERENCED_FIELDS}.add`), ref('sortItem.field'))),
+          ),
+        ]),
+      ]),
+    ),
+  ];
+};
+
+/**
  * creates the auth expression for searchable
  * - handles object level search query
  * - creates field auth expression for aggregation query
+ * - applies field-level read rules to the fields named in `filter` and `sort` (see `generateAuthExpressionForQueries`)
  */
 export const generateAuthExpressionForSearchQueries = (
   providers: ConfiguredAuthProviders,
   roles: Array<RoleDefinition>,
   fields: ReadonlyArray<FieldDefinitionNode>,
   allowedAggFields: Array<string>,
+  restrictedFields: ReadonlyArray<string> = [],
 ): string => {
   const { cognitoStaticRoles, cognitoDynamicRoles, oidcStaticRoles, oidcDynamicRoles, apiKeyRoles, iamRoles, lambdaRoles } =
     splitRoles(roles);
+  // search roles carry their read access in `allowedFields` (null when the role reads every field); copies keep the shared
+  // role definitions unchanged
+  const withReadable = (rolesToMap: Array<RoleDefinition>): Array<RoleDefinition> =>
+    rolesToMap.map((role) => ({ ...role, readableFields: role.allowedFields ?? [...restrictedFields] }));
   const totalAuthExpressions: Array<Expression> = [
     setHasAuthExpression,
     set(ref(IS_AUTHORIZED_FLAG), bool(false)),
     set(ref(totalFields), raw(JSON.stringify(fields.map((f) => f.name.value)))),
     set(ref(allowedAggFieldsList), raw(JSON.stringify(allowedAggFields))),
+    ...(restrictedFields.length > 0 ? [set(ref(READABLE_FIELDS), list([]))] : []),
+    ...generateReferencedFieldsExpression(restrictedFields),
+    ...generateReferencedSortFieldsExpression(restrictedFields),
   ];
+  const nonUserPoolExpressions: Array<Expression> = [];
   if (providers.hasApiKey) {
-    totalAuthExpressions.push(apiKeyExpression(apiKeyRoles));
-  }
-  if (providers.hasLambda) {
-    totalAuthExpressions.push(lambdaExpression(lambdaRoles));
-  }
-  if (providers.hasIAM) {
-    totalAuthExpressions.push(
-      iamExpression(iamRoles, providers.hasAdminRolesEnabled, providers.hasIdentityPoolId, providers.genericIamAccessEnabled),
+    nonUserPoolExpressions.push(
+      apiKeyExpression(apiKeyRoles),
+      ...generateSingleRoleReadableExpression(API_KEY_AUTH_TYPE, withReadable(apiKeyRoles), restrictedFields),
     );
   }
+  if (providers.hasLambda) {
+    nonUserPoolExpressions.push(
+      lambdaExpression(lambdaRoles),
+      ...generateSingleRoleReadableExpression(LAMBDA_AUTH_TYPE, withReadable(lambdaRoles), restrictedFields),
+    );
+  }
+  if (providers.hasIAM) {
+    nonUserPoolExpressions.push(
+      iamExpression(iamRoles, providers.hasAdminRolesEnabled, providers.hasIdentityPoolId, providers.genericIamAccessEnabled),
+      ...generateIamReadableExpression(withReadable(iamRoles), restrictedFields, providers),
+    );
+  }
+  if (nonUserPoolExpressions.length > 0) {
+    totalAuthExpressions.push(...nonUserPoolExpressions, ...generateDeniedFieldsExpression(restrictedFields));
+  }
+  const userPoolExpressions = (staticRoles: Array<RoleDefinition>, dynamicRoles: Array<RoleDefinition>): Array<Expression> => {
+    // the readable set visits every matched static role; `generateStaticRoleExpression` stops at the first group that widens
+    // `allowedAggFields` to every field, which is right for aggregations but not for the readable union
+    const readableStaticRoles = withReadable(staticRoles);
+    const readableDynamicRoles = withReadable(dynamicRoles);
+    const { expressions: eligibilityExpressions, eligibility } = generateDynamicRoleEligibility(readableDynamicRoles, restrictedFields);
+    return [
+      ...generateStaticRoleExpression(staticRoles),
+      ...generateStaticReadableExpression(readableStaticRoles, restrictedFields),
+      ...generateDeniedFieldsExpression(restrictedFields),
+      ...eligibilityExpressions,
+      ...generateAuthFilter(dynamicRoles, fields, allowedAggFields, (role) =>
+        eligibility(readableDynamicRoles[dynamicRoles.indexOf(role)]),
+      ),
+    ];
+  };
   if (providers.hasUserPools) {
     totalAuthExpressions.push(
       iff(
         equals(ref('util.authType()'), str(COGNITO_AUTH_TYPE)),
-        compoundExpression([
-          ...generateStaticRoleExpression(cognitoStaticRoles),
-          ...generateAuthFilter(cognitoDynamicRoles, fields, allowedAggFields),
-        ]),
+        compoundExpression(userPoolExpressions(cognitoStaticRoles, cognitoDynamicRoles)),
       ),
     );
   }
   if (providers.hasOIDC) {
     totalAuthExpressions.push(
-      iff(
-        equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)),
-        compoundExpression([
-          ...generateStaticRoleExpression(oidcStaticRoles),
-          ...generateAuthFilter(oidcDynamicRoles, fields, allowedAggFields),
-        ]),
-      ),
+      iff(equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)), compoundExpression(userPoolExpressions(oidcStaticRoles, oidcDynamicRoles))),
     );
   }
   totalAuthExpressions.push(

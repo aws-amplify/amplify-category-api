@@ -241,6 +241,138 @@ export const generateAuthRequestExpression = (): string => {
   return printBlock('Get Request template')(compoundExpression(statements));
 };
 
+/**
+ * Keys of the `filter` / `condition` input types (`Model*FilterInput`, `Model*ConditionInput`, `ModelSubscription*FilterInput`,
+ * `Searchable*FilterInput`) that are operators, not field names.
+ */
+export const FILTER_OPERATOR_KEYS: ReadonlyArray<string> = [
+  'eq',
+  'ne',
+  'le',
+  'lt',
+  'ge',
+  'gt',
+  'gte',
+  'lte',
+  'contains',
+  'notContains',
+  'containsAny',
+  'between',
+  'beginsWith',
+  'attributeExists',
+  'attributeType',
+  'size',
+  'in',
+  'notIn',
+  'match',
+  'matchPhrase',
+  'matchPhrasePrefix',
+  'multiMatch',
+  'exists',
+  'wildcard',
+  'regexp',
+  'range',
+];
+
+/**
+ * How many `and` / `or` / `not` levels the field-name walk visits. A filter nested deeper than this is treated as naming
+ * every operator-named field (fail closed).
+ */
+export const FILTER_WALK_DEPTH = 10;
+
+/**
+ * VTL that runs `onDenied` for each of `fields` that the `argRef` argument (`filter` or `condition`) names and the caller cannot
+ * read. Shared by the query, search and subscription `filter` checks and the update / delete `condition` checks.
+ *
+ * - `readableRef` is the VTL list of fields the caller may read. When it is undefined every named field is reported, so the
+ *   caller can collect the referenced fields once and compare them with the readable set later.
+ * - `onDenied` receives the name of the VTL variable that holds the field name.
+ * - `prefix` names the generated VTL variables (`$<prefix>Json`, `$<prefix>Field`, ...).
+ *
+ * The argument is serialized once and each field is matched as the JSON object key `"<field>":`, which covers every
+ * `and` / `or` / `not` nesting without walking the tree. That needle also matches operator keys (`"size":`, `"in":`), so a
+ * field named like an operator is instead looked up only where field names appear: the keys of the argument and of each
+ * `and` / `or` / `not` entry, walked to `FILTER_WALK_DEPTH` levels.
+ */
+export const filterFieldAccessCheck = (
+  fields: ReadonlyArray<string>,
+  readableRef: string | undefined,
+  argRef: string,
+  onDenied: (fieldRef: string) => Expression,
+  prefix = 'filter',
+): Expression[] => {
+  if (fields.length === 0) {
+    return [];
+  }
+  const needleFields = fields.filter((field) => !FILTER_OPERATOR_KEYS.includes(field));
+  const operatorFields = fields.filter((field) => FILTER_OPERATOR_KEYS.includes(field));
+  const fieldRef = `${prefix}Field`;
+  const notReadable = (name: string): Expression[] => (readableRef ? [not(methodCall(ref(`${readableRef}.contains`), ref(name)))] : []);
+  const needleCheck: Expression[] =
+    needleFields.length > 0
+      ? [
+          set(ref(`${prefix}Json`), methodCall(ref('util.toJson'), ref(argRef))),
+          set(ref(`${prefix}FieldNames`), raw(JSON.stringify(needleFields))),
+          forEach(ref(fieldRef), ref(`${prefix}FieldNames`), [
+            // Needle is the field name as a JSON object key: util.toJson quotes the name without a literal quote in the
+            // template, and the `:` pins it to a key position rather than a substring of a value.
+            // The escaped `\${...}` is Velocity interpolation in the generated VTL.
+            set(ref(`${prefix}FieldKey`), raw(`"\${util.toJson($${fieldRef})}:"`)),
+            iff(and([...notReadable(fieldRef), methodCall(ref(`${prefix}Json.contains`), ref(`${prefix}FieldKey`))]), onDenied(fieldRef)),
+          ]),
+        ]
+      : [];
+  const levelRef = `${prefix}Level`;
+  const nextLevelRef = `${prefix}NextLevel`;
+  const nodeRef = `${prefix}Node`;
+  const keyRef = `${prefix}NodeKey`;
+  const keysRef = `${prefix}Keys`;
+  const operatorCheck: Expression[] =
+    operatorFields.length > 0
+      ? [
+          set(ref(keysRef), list([])),
+          set(ref(levelRef), list([ref(argRef)])),
+          set(ref(`${prefix}Depths`), raw(`[1..${FILTER_WALK_DEPTH}]`)),
+          forEach(ref(`${prefix}Depth`), ref(`${prefix}Depths`), [
+            set(ref(nextLevelRef), list([])),
+            forEach(ref(nodeRef), ref(levelRef), [
+              iff(
+                and([methodCall(ref('util.isMap'), ref(nodeRef)), not(methodCall(ref('util.isList'), ref(nodeRef)))]),
+                forEach(ref(keyRef), ref(`${nodeRef}.keySet()`), [
+                  qref(methodCall(ref(`${keysRef}.add`), ref(keyRef))),
+                  ifElse(
+                    or([equals(ref(keyRef), str('and')), equals(ref(keyRef), str('or'))]),
+                    qref(
+                      methodCall(
+                        ref(`${nextLevelRef}.addAll`),
+                        methodCall(ref('util.defaultIfNull'), methodCall(ref(`${nodeRef}.get`), ref(keyRef)), list([])),
+                      ),
+                    ),
+                    iff(
+                      equals(ref(keyRef), str('not')),
+                      qref(methodCall(ref(`${nextLevelRef}.add`), methodCall(ref(`${nodeRef}.get`), ref(keyRef)))),
+                    ),
+                  ),
+                ]),
+              ),
+            ]),
+            set(ref(levelRef), ref(nextLevelRef)),
+          ]),
+          set(ref(`${prefix}OperatorFieldNames`), raw(JSON.stringify(operatorFields))),
+          forEach(ref(fieldRef), ref(`${prefix}OperatorFieldNames`), [
+            iff(
+              and([
+                ...notReadable(fieldRef),
+                parens(or([methodCall(ref(`${keysRef}.contains`), ref(fieldRef)), not(methodCall(ref(`${levelRef}.isEmpty`)))])),
+              ]),
+              onDenied(fieldRef),
+            ),
+          ]),
+        ]
+      : [];
+  return [iff(not(methodCall(ref('util.isNull'), ref(argRef))), compoundExpression([...needleCheck, ...operatorCheck]))];
+};
+
 export const emptyPayload = toJson(raw(JSON.stringify({ version: '2018-05-29', payload: {} })));
 
 /**

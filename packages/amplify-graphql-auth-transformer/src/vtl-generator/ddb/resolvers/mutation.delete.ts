@@ -17,7 +17,6 @@ import {
   nul,
   ifElse,
   or,
-  and,
   qref,
   obj,
 } from 'graphql-mapping-template';
@@ -46,6 +45,7 @@ import {
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
   generateIAMAccessCheck,
+  filterFieldAccessCheck,
 } from './helpers';
 
 /**
@@ -66,35 +66,14 @@ const conditionRestrictedFields = (roles: Array<RoleDefinition>, fields: Readonl
  * is matched as the JSON object key `"<field>":`, which covers any `and` / `or` /
  * `not` nesting depth.
  */
-const conditionFieldAccessCheck = (fieldNames: ReadonlyArray<string>): Expression[] => {
-  if (fieldNames.length === 0) {
-    return [];
-  }
-  return [
-    iff(
-      not(methodCall(ref('util.isNull'), ref('ctx.args.condition'))),
-      compoundExpression([
-        set(ref('conditionJson'), methodCall(ref('util.toJson'), ref('ctx.args.condition'))),
-        set(ref('conditionFieldNames'), raw(JSON.stringify(fieldNames))),
-        forEach(ref('conditionField'), ref('conditionFieldNames'), [
-          // Needle is the field name as a JSON object key: util.toJson quotes the
-          // name without a literal quote in the template, and `:` pins it to a key
-          // position rather than a substring of a value. The `${...}` is Velocity
-          // interpolation in the generated VTL, not a JS template literal.
-          // eslint-disable-next-line no-template-curly-in-string
-          set(ref('conditionFieldKey'), raw('"${util.toJson($conditionField)}:"')),
-          iff(
-            and([
-              not(methodCall(ref(`${READABLE_FIELDS}.contains`), ref('conditionField'))),
-              methodCall(ref('conditionJson.contains'), ref('conditionFieldKey')),
-            ]),
-            qref(methodCall(ref(`${DENIED_FIELDS}.put`), ref('conditionField'), str(''))),
-          ),
-        ]),
-      ]),
-    ),
-  ];
-};
+const conditionFieldAccessCheck = (fieldNames: ReadonlyArray<string>): Expression[] =>
+  filterFieldAccessCheck(
+    fieldNames,
+    READABLE_FIELDS,
+    'ctx.args.condition',
+    (fieldRef) => qref(methodCall(ref(`${DENIED_FIELDS}.put`), ref(fieldRef), str(''))),
+    'condition',
+  );
 
 /**
  * There is only one role for ApiKey we can use the first index
