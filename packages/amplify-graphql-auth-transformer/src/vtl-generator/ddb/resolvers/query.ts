@@ -23,7 +23,11 @@ import {
   or,
 } from 'graphql-mapping-template';
 import { aws_dynamodb as dynamodb } from 'aws-cdk-lib';
+import { ModelResourceIDs, toCamelCase } from 'graphql-transformer-common';
 import {
+  API_KEY_AUTH_TYPE,
+  LAMBDA_AUTH_TYPE,
+  IAM_AUTH_TYPE,
   COGNITO_AUTH_TYPE,
   OIDC_AUTH_TYPE,
   RoleDefinition,
@@ -35,6 +39,7 @@ import {
   IDENTITY_CLAIM_DELIMITER,
   getPartitionKey,
   getRelationalPrimaryMap,
+  READABLE_FIELDS,
 } from '../../../utils';
 import { setHasAuthExpression } from '../../common';
 import {
@@ -48,28 +53,70 @@ import {
   generateOwnerClaimListExpression,
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
+  filterFieldAccessCheck,
+  iamCheck,
+  generateIAMAccessCheck,
 } from './helpers';
 import { InvalidDirectiveError, getKeySchema, getTable } from '@aws-amplify/graphql-transformer-core';
 import { TransformerContextProvider } from '@aws-amplify/graphql-transformer-interfaces';
 
-const generateStaticRoleExpression = (roles: Array<RoleDefinition>): Array<Expression> => {
+/**
+ * Fields in `restrictedFields` that `role` may read.
+ */
+const readableRestricted = (role: RoleDefinition, restrictedFields: ReadonlyArray<string>): string[] =>
+  restrictedFields.filter((field) => (role.readableFields ?? []).includes(field));
+
+const addReadable = (fields: ReadonlyArray<string>): Expression =>
+  qref(methodCall(ref(`${READABLE_FIELDS}.addAll`), raw(JSON.stringify(fields))));
+
+/**
+ * Static roles. When `restrictedFields` is not empty, the restricted fields readable by each matched role are added to
+ * `$readableFields` (the union over every matched role, so the loop does not stop at the first match).
+ */
+export const generateStaticRoleExpression = (
+  roles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string> = [],
+): Array<Expression> => {
   const staticRoleExpression: Array<Expression> = [];
+  const track = restrictedFields.length > 0;
   const privateRoleIdx = roles.findIndex((r) => r.strategy === 'private');
   if (privateRoleIdx > -1) {
     staticRoleExpression.push(set(ref(IS_AUTHORIZED_FLAG), bool(true)));
+    if (track) {
+      staticRoleExpression.push(addReadable(readableRestricted(roles[privateRoleIdx], restrictedFields)));
+    }
     roles.splice(privateRoleIdx, 1);
   }
   if (roles.length > 0) {
     staticRoleExpression.push(
       iff(
-        not(ref(IS_AUTHORIZED_FLAG)),
+        // when tracking readable fields every matching role must be visited, not only until one authorizes
+        track ? raw('true') : not(ref(IS_AUTHORIZED_FLAG)),
         compoundExpression([
-          set(ref('staticGroupRoles'), raw(JSON.stringify(roles.map((r) => ({ claim: r.claim, entity: r.entity }))))),
+          set(
+            ref('staticGroupRoles'),
+            raw(
+              JSON.stringify(
+                roles.map((r) => ({
+                  claim: r.claim,
+                  entity: r.entity,
+                  ...(track ? { readable: readableRestricted(r, restrictedFields) } : {}),
+                })),
+              ),
+            ),
+          ),
           forEach(ref('groupRole'), ref('staticGroupRoles'), [
             set(ref('groupsInToken'), getIdentityClaimExp(ref('groupRole.claim'), list([]))),
             iff(
               methodCall(ref('groupsInToken.contains'), ref('groupRole.entity')),
-              compoundExpression([set(ref(IS_AUTHORIZED_FLAG), bool(true)), raw('#break')]),
+              compoundExpression(
+                track
+                  ? [
+                      set(ref(IS_AUTHORIZED_FLAG), bool(true)),
+                      qref(methodCall(ref(`${READABLE_FIELDS}.addAll`), ref('groupRole.readable'))),
+                    ]
+                  : [set(ref(IS_AUTHORIZED_FLAG), bool(true)), raw('#break')],
+              ),
             ),
           ]),
         ]),
@@ -79,9 +126,193 @@ const generateStaticRoleExpression = (roles: Array<RoleDefinition>): Array<Expre
   return staticRoleExpression;
 };
 
+export const REFERENCED_FIELDS = 'referencedRestrictedFields';
+export const DENIED_FILTER_FIELDS = 'deniedFilterFields';
+
+/**
+ * Role -> name of the VTL flag that says whether the role may scope the rows of this request.
+ * A role with no flag may always scope them.
+ */
+export type DynamicRoleEligibility = (role: RoleDefinition) => string | undefined;
+
+/**
+ * Wraps the expressions that let a dynamic role scope the rows (`authFilter`, key condition, runtime filter) so they only run
+ * when the role can read every restricted field the request references that the static roles cannot read.
+ */
+export const guardDynamicRole = (
+  eligibility: DynamicRoleEligibility | undefined,
+  role: RoleDefinition,
+  expressions: Array<Expression>,
+): Array<Expression> => {
+  const flag = eligibility?.(role);
+  return flag && expressions.length > 0 ? [iff(ref(flag), compoundExpression(expressions))] : expressions;
+};
+
+/**
+ * Collects into `$referencedRestrictedFields` the restricted fields the request names: in the `argRef` filter (any `and` /
+ * `or` / `not` depth) and in the key condition arguments. A restricted partition key, or a restricted field that is part of
+ * the sort key, lets a caller probe the values through the key arguments. This does not depend on the caller, so it runs once.
+ */
+export const generateReferencedFieldsExpression = (
+  restrictedFields: ReadonlyArray<string>,
+  keyAttributes: ReadonlyArray<string> = [],
+  argRef = 'ctx.args.filter',
+): Array<Expression> => {
+  if (restrictedFields.length === 0) {
+    return [];
+  }
+  const addReferenced = (fieldExp: Expression): Expression => qref(methodCall(ref(`${REFERENCED_FIELDS}.add`), fieldExp));
+  const keyChecks: Array<Expression> = [];
+  keyAttributes.forEach((attribute) => {
+    const parts = attribute.split(ModelResourceIDs.ModelCompositeKeySeparator());
+    parts
+      .filter((part) => restrictedFields.includes(part))
+      .forEach((part) => {
+        // a list / index query takes a composite sort key as one argument named after all of its fields; `get` takes each field
+        const argNames = parts.length > 1 ? [toCamelCase(parts), part] : [part];
+        argNames.forEach((argName) => {
+          keyChecks.push(iff(not(methodCall(ref('util.isNull'), ref(`ctx.args.${argName}`))), addReferenced(str(part))));
+        });
+      });
+  });
+  return [
+    set(ref(REFERENCED_FIELDS), list([])),
+    ...filterFieldAccessCheck(restrictedFields, undefined, argRef, (fieldRef) => addReferenced(ref(fieldRef))),
+    ...keyChecks,
+  ];
+};
+
+/**
+ * Sets `$deniedFilterFields` to the referenced restricted fields that the matched static roles (`$readableFields`) cannot read.
+ * When there are any, a static role does not authorize the request on its own, because it would return every row: the request
+ * falls through to the dynamic roles, which scope the rows, or is rejected.
+ */
+export const generateDeniedFieldsExpression = (restrictedFields: ReadonlyArray<string>): Array<Expression> => {
+  if (restrictedFields.length === 0) {
+    return [];
+  }
+  return [
+    set(ref(DENIED_FILTER_FIELDS), list([])),
+    forEach(ref('referencedField'), ref(REFERENCED_FIELDS), [
+      iff(
+        not(methodCall(ref(`${READABLE_FIELDS}.contains`), ref('referencedField'))),
+        qref(methodCall(ref(`${DENIED_FILTER_FIELDS}.add`), ref('referencedField'))),
+      ),
+    ]),
+    iff(not(methodCall(ref(`${DENIED_FILTER_FIELDS}.isEmpty`))), set(ref(IS_AUTHORIZED_FLAG), bool(false))),
+  ];
+};
+
+/**
+ * Dynamic (owner / groupsField) roles scope the rows with `authFilter`, the OR of the roles, so a row can be reached through
+ * any of them. When the request references restricted fields the static roles cannot read (`$deniedFilterFields`), only the
+ * dynamic roles that can read all of them may scope the rows. The others are left out, which narrows the rows instead of
+ * rejecting the request; when no role is left the request is rejected. This sets a `$dynamicRoleEligible<n>` flag for each
+ * dynamic role that cannot read every restricted field.
+ */
+export const generateDynamicRoleEligibility = (
+  roles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string>,
+): { expressions: Array<Expression>; eligibility: DynamicRoleEligibility } => {
+  const flags = new Map<RoleDefinition, string>();
+  const expressions: Array<Expression> = [];
+  if (restrictedFields.length > 0) {
+    roles.forEach((role, idx) => {
+      const readable = readableRestricted(role, restrictedFields);
+      if (readable.length === restrictedFields.length) {
+        return;
+      }
+      const flag = `dynamicRoleEligible${idx}`;
+      flags.set(role, flag);
+      if (readable.length === 0) {
+        expressions.push(set(ref(flag), methodCall(ref(`${DENIED_FILTER_FIELDS}.isEmpty`))));
+      } else {
+        expressions.push(
+          set(ref(flag), bool(true)),
+          set(ref(`dynamicRoleReadable${idx}`), raw(JSON.stringify(readable))),
+          forEach(ref('deniedField'), ref(DENIED_FILTER_FIELDS), [
+            iff(not(methodCall(ref(`dynamicRoleReadable${idx}.contains`), ref('deniedField'))), set(ref(flag), bool(false))),
+          ]),
+        );
+      }
+    });
+  }
+  return { expressions, eligibility: (role) => flags.get(role) };
+};
+
+/**
+ * Restricted fields readable by the matched api key / lambda role (there is at most one of each).
+ */
+/**
+ * Adds to `$readableFields` the restricted fields readable by every matched static (private / groups) role, without changing
+ * `$isAuthorized`. For resolvers whose own static role expression stops at the first match (search).
+ */
+export const generateStaticReadableExpression = (
+  roles: ReadonlyArray<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string>,
+): Array<Expression> => {
+  if (restrictedFields.length === 0 || roles.length === 0) {
+    return [];
+  }
+  const expressions: Array<Expression> = [];
+  const privateRole = roles.find((r) => r.strategy === 'private');
+  if (privateRole) {
+    expressions.push(addReadable(readableRestricted(privateRole, restrictedFields)));
+  }
+  const groupRoles = roles.filter((r) => r.strategy !== 'private');
+  if (groupRoles.length > 0) {
+    expressions.push(
+      set(
+        ref('staticReadableGroupRoles'),
+        raw(
+          JSON.stringify(groupRoles.map((r) => ({ claim: r.claim, entity: r.entity, readable: readableRestricted(r, restrictedFields) }))),
+        ),
+      ),
+      forEach(ref('groupRole'), ref('staticReadableGroupRoles'), [
+        set(ref('groupsInToken'), getIdentityClaimExp(ref('groupRole.claim'), list([]))),
+        iff(
+          methodCall(ref('groupsInToken.contains'), ref('groupRole.entity')),
+          qref(methodCall(ref(`${READABLE_FIELDS}.addAll`), ref('groupRole.readable'))),
+        ),
+      ]),
+    );
+  }
+  return expressions;
+};
+
+export const generateSingleRoleReadableExpression = (
+  authType: string,
+  roles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string>,
+): Array<Expression> =>
+  restrictedFields.length > 0 && roles.length > 0
+    ? [iff(equals(ref('util.authType()'), str(authType)), addReadable(readableRestricted(roles[0], restrictedFields)))]
+    : [];
+
+export const generateIamReadableExpression = (
+  roles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string>,
+  providers: ConfiguredAuthProviders,
+): Array<Expression> => {
+  if (restrictedFields.length === 0) {
+    return [];
+  }
+  // admin roles return before this point; generic IAM access is authorized on every field
+  const roleChecks = roles.map((role) =>
+    iamCheck(role.claim!, addReadable(readableRestricted(role, restrictedFields)), providers.hasIdentityPoolId),
+  );
+  return [
+    iff(
+      equals(ref('util.authType()'), str(IAM_AUTH_TYPE)),
+      generateIAMAccessCheck(providers.genericIamAccessEnabled, compoundExpression(roleChecks), [addReadable(restrictedFields)]),
+    ),
+  ];
+};
+
 const generateAuthOnRelationalModelQueryExpression = (
   roles: Array<RoleDefinition>,
   primaryFieldMap: RelationalPrimaryMapConfig,
+  eligibility?: DynamicRoleEligibility,
 ): Array<Expression> => {
   const modelQueryExpression = new Array<Expression>();
   const primaryRoles = roles.filter((r) => primaryFieldMap.has(r.entity));
@@ -89,42 +320,44 @@ const generateAuthOnRelationalModelQueryExpression = (
     primaryRoles.forEach((role, idx) => {
       const { claim, field } = primaryFieldMap.get(role.entity);
       modelQueryExpression.push(
-        generateOwnerClaimExpression(role.claim!, `primaryRole${idx}`),
-        iff(
-          generateInvalidClaimsCondition(role.claim!, `primaryRole${idx}`),
-          compoundExpression([
-            generateOwnerMultiClaimExpression(role.claim!, `primaryRole${idx}`),
-            generateOwnerClaimListExpression(role.claim!, `ownerClaimsList${idx}`),
-            ifElse(
-              and([
-                parens(not(ref(`util.isNull($ctx.${claim}.${field})`))),
-                parens(
-                  or([
-                    parens(equals(ref(`ctx.${claim}.${field}`), ref(`primaryRole${idx}`))),
-                    methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.${claim}.${field}`)),
+        ...guardDynamicRole(eligibility, role, [
+          generateOwnerClaimExpression(role.claim!, `primaryRole${idx}`),
+          iff(
+            generateInvalidClaimsCondition(role.claim!, `primaryRole${idx}`),
+            compoundExpression([
+              generateOwnerMultiClaimExpression(role.claim!, `primaryRole${idx}`),
+              generateOwnerClaimListExpression(role.claim!, `ownerClaimsList${idx}`),
+              ifElse(
+                and([
+                  parens(not(ref(`util.isNull($ctx.${claim}.${field})`))),
+                  parens(
+                    or([
+                      parens(equals(ref(`ctx.${claim}.${field}`), ref(`primaryRole${idx}`))),
+                      methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.${claim}.${field}`)),
+                    ]),
+                  ),
+                ]),
+                compoundExpression([
+                  set(ref(IS_AUTHORIZED_FLAG), bool(true)),
+                  qref(methodCall(ref('ctx.stash.put'), str('authFilter'), nul())),
+                ]),
+                iff(
+                  and([not(ref(IS_AUTHORIZED_FLAG)), methodCall(ref('util.isNull'), ref('ctx.stash.authFilter'))]),
+                  compoundExpression([
+                    qref(
+                      methodCall(
+                        claim === 'source' ? ref(`ctx.stash.connectionAttributes.put`) : ref(`ctx.${claim}.put`),
+                        str(field),
+                        ref(`primaryRole${idx}`),
+                      ),
+                    ),
+                    set(ref(IS_AUTHORIZED_FLAG), bool(true)),
                   ]),
                 ),
-              ]),
-              compoundExpression([
-                set(ref(IS_AUTHORIZED_FLAG), bool(true)),
-                qref(methodCall(ref('ctx.stash.put'), str('authFilter'), nul())),
-              ]),
-              iff(
-                and([not(ref(IS_AUTHORIZED_FLAG)), methodCall(ref('util.isNull'), ref('ctx.stash.authFilter'))]),
-                compoundExpression([
-                  qref(
-                    methodCall(
-                      claim === 'source' ? ref(`ctx.stash.connectionAttributes.put`) : ref(`ctx.${claim}.put`),
-                      str(field),
-                      ref(`primaryRole${idx}`),
-                    ),
-                  ),
-                  set(ref(IS_AUTHORIZED_FLAG), bool(true)),
-                ]),
               ),
-            ),
-          ]),
-        ),
+            ]),
+          ),
+        ]),
       );
     });
     return [iff(not(ref(IS_AUTHORIZED_FLAG)), compoundExpression(modelQueryExpression))];
@@ -143,6 +376,7 @@ const generateAuthOnModelQueryExpression = (
   isIndexQuery = false,
   primaryKey: string | undefined = undefined,
   sortKeyFields: Array<string>,
+  eligibility?: DynamicRoleEligibility,
 ): Array<Expression> => {
   const modelQueryExpression: Expression[] = new Array<Expression>();
   const primaryRoles = roles.filter((r) => primaryFields.includes(r.entity));
@@ -152,83 +386,85 @@ const generateAuthOnModelQueryExpression = (
         const claims = role.claim!.split(IDENTITY_CLAIM_DELIMITER);
         const hasMultiClaims = claims.length > 1;
         modelQueryExpression.push(
-          generateOwnerClaimExpression(role.claim!, `${role.entity}Claim`),
-          iff(
-            generateInvalidClaimsCondition(role.claim!, `${role.entity}Claim`),
-            compoundExpression([
-              generateOwnerMultiClaimExpression(role.claim!, `${role.entity}Claim`),
-              generateOwnerClaimListExpression(role.claim!, `ownerClaimsList${idx}`),
-              iff(
-                methodCall(ref('util.isString'), ref(`${role.entity}Claim`)),
-                ifElse(
-                  methodCall(ref('util.isList'), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
-                  set(ref(`${role.entity}Claim`), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
-                  set(ref(`${role.entity}Claim`), list([ref(`${role.entity}Claim`)])),
-                ),
-              ),
-              qref(methodCall(ref(`ownerClaimsList${idx}.addAll`), ref(`${role.entity}Claim`))),
-              ifElse(
-                not(ref(`util.isNull($ctx.args.${role.entity})`)),
-                compoundExpression([
+          ...guardDynamicRole(eligibility, role, [
+            generateOwnerClaimExpression(role.claim!, `${role.entity}Claim`),
+            iff(
+              generateInvalidClaimsCondition(role.claim!, `${role.entity}Claim`),
+              compoundExpression([
+                generateOwnerMultiClaimExpression(role.claim!, `${role.entity}Claim`),
+                generateOwnerClaimListExpression(role.claim!, `ownerClaimsList${idx}`),
+                iff(
+                  methodCall(ref('util.isString'), ref(`${role.entity}Claim`)),
                   ifElse(
-                    ref(`util.isString($ctx.args.${role.entity})`),
-                    set(
-                      ref(`${role.entity}Condition`),
-                      parens(
-                        or([
-                          parens(equals(ref(`${role.entity}Claim`), ref(`ctx.args.${role.entity}`))),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
-                        ]),
-                      ),
-                    ),
-                    compoundExpression([
+                    methodCall(ref('util.isList'), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
+                    set(ref(`${role.entity}Claim`), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
+                    set(ref(`${role.entity}Claim`), list([ref(`${role.entity}Claim`)])),
+                  ),
+                ),
+                qref(methodCall(ref(`ownerClaimsList${idx}.addAll`), ref(`${role.entity}Claim`))),
+                ifElse(
+                  not(ref(`util.isNull($ctx.args.${role.entity})`)),
+                  compoundExpression([
+                    ifElse(
+                      ref(`util.isString($ctx.args.${role.entity})`),
                       set(
                         ref(`${role.entity}Condition`),
                         parens(
                           or([
-                            equals(
-                              ref(`${role.entity}Claim`),
-                              methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
-                            ),
-                            methodCall(
-                              ref(`ownerClaimsList${idx}.contains`),
-                              methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
-                            ),
+                            parens(equals(ref(`${role.entity}Claim`), ref(`ctx.args.${role.entity}`))),
+                            methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
                           ]),
                         ),
                       ),
-                      iff(
-                        not(ref(`${role.entity}Condition`)),
-                        compoundExpression([
-                          set(ref('entityValues'), raw('0')),
-                          forEach(ref(`argEntity`), ref(`ctx.args.${role.entity}.get("eq")`), [
+                      compoundExpression([
+                        set(
+                          ref(`${role.entity}Condition`),
+                          parens(
+                            or([
+                              equals(
+                                ref(`${role.entity}Claim`),
+                                methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                              ),
+                              methodCall(
+                                ref(`ownerClaimsList${idx}.contains`),
+                                methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                              ),
+                            ]),
+                          ),
+                        ),
+                        iff(
+                          not(ref(`${role.entity}Condition`)),
+                          compoundExpression([
+                            set(ref('entityValues'), raw('0')),
+                            forEach(ref(`argEntity`), ref(`ctx.args.${role.entity}.get("eq")`), [
+                              iff(
+                                methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
+                                set(ref('entityValues'), raw('$entityValues + 1')),
+                              ),
+                            ]),
                             iff(
-                              methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
-                              set(ref('entityValues'), raw('$entityValues + 1')),
+                              equals(ref('entityValues'), ref(`ctx.args.${role.entity}.get("eq").size()`)),
+                              set(ref(`${role.entity}Condition`), bool(true)),
                             ),
                           ]),
-                          iff(
-                            equals(ref('entityValues'), ref(`ctx.args.${role.entity}.get("eq").size()`)),
-                            set(ref(`${role.entity}Condition`), bool(true)),
-                          ),
-                        ]),
-                      ),
-                    ]),
-                  ),
-                  iff(
-                    ref(`${role.entity}Condition`),
-                    compoundExpression([
-                      set(ref(IS_AUTHORIZED_FLAG), bool(true)),
-                      qref(methodCall(ref('ctx.stash.put'), str('authFilter'), nul())),
-                    ]),
-                  ),
-                ]),
-                hasMultiClaims
-                  ? qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`ownerClaimsList${idx}`)))
-                  : qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`${role.entity}Claim`))),
-              ),
-            ]),
-          ),
+                        ),
+                      ]),
+                    ),
+                    iff(
+                      ref(`${role.entity}Condition`),
+                      compoundExpression([
+                        set(ref(IS_AUTHORIZED_FLAG), bool(true)),
+                        qref(methodCall(ref('ctx.stash.put'), str('authFilter'), nul())),
+                      ]),
+                    ),
+                  ]),
+                  hasMultiClaims
+                    ? qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`ownerClaimsList${idx}`)))
+                    : qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`${role.entity}Claim`))),
+                ),
+              ]),
+            ),
+          ]),
         );
       });
       modelQueryExpression.push(
@@ -267,85 +503,87 @@ const generateAuthOnModelQueryExpression = (
         const claims = role.claim!.split(IDENTITY_CLAIM_DELIMITER);
         const hasMultiClaims = claims.length > 1;
         modelQueryExpression.push(
-          generateOwnerClaimExpression(role.claim!, `${role.entity}Claim`),
-          iff(
-            generateInvalidClaimsCondition(role.claim!, `${role.entity}Claim`),
-            compoundExpression([
-              generateOwnerMultiClaimExpression(role.claim!, `${role.entity}Claim`),
-              generateOwnerClaimListExpression(role.claim!, `ownerClaimsList${idx}`),
-              iff(
-                methodCall(ref('util.isString'), ref(`${role.entity}Claim`)),
-                ifElse(
-                  methodCall(ref('util.isList'), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
-                  set(ref(`${role.entity}Claim`), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
-                  set(ref(`${role.entity}Claim`), list([ref(`${role.entity}Claim`)])),
-                ),
-              ),
-              qref(methodCall(ref(`ownerClaimsList${idx}.addAll`), ref(`${role.entity}Claim`))),
-              ifElse(
-                not(ref(`util.isNull($ctx.args.${role.entity})`)),
-                compoundExpression([
+          ...guardDynamicRole(eligibility, role, [
+            generateOwnerClaimExpression(role.claim!, `${role.entity}Claim`),
+            iff(
+              generateInvalidClaimsCondition(role.claim!, `${role.entity}Claim`),
+              compoundExpression([
+                generateOwnerMultiClaimExpression(role.claim!, `${role.entity}Claim`),
+                generateOwnerClaimListExpression(role.claim!, `ownerClaimsList${idx}`),
+                iff(
+                  methodCall(ref('util.isString'), ref(`${role.entity}Claim`)),
                   ifElse(
-                    ref(`util.isString($ctx.args.${role.entity})`),
-                    set(
-                      ref(`${role.entity}Condition`),
-                      parens(
-                        or([
-                          parens(equals(ref(`${role.entity}Claim`), ref(`ctx.args.${role.entity}`))),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
-                        ]),
-                      ),
-                    ),
-                    // this type is mainly applied on list queries with primaryKeys therefore we can use the get "eq" key
-                    // to check if the dynamic role condition is met
-                    compoundExpression([
+                    methodCall(ref('util.isList'), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
+                    set(ref(`${role.entity}Claim`), methodCall(ref('util.parseJson'), ref(`${role.entity}Claim`))),
+                    set(ref(`${role.entity}Claim`), list([ref(`${role.entity}Claim`)])),
+                  ),
+                ),
+                qref(methodCall(ref(`ownerClaimsList${idx}.addAll`), ref(`${role.entity}Claim`))),
+                ifElse(
+                  not(ref(`util.isNull($ctx.args.${role.entity})`)),
+                  compoundExpression([
+                    ifElse(
+                      ref(`util.isString($ctx.args.${role.entity})`),
                       set(
                         ref(`${role.entity}Condition`),
                         parens(
                           or([
-                            equals(
-                              ref(`${role.entity}Claim`),
-                              methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
-                            ),
-                            methodCall(
-                              ref(`ownerClaimsList${idx}.contains`),
-                              methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
-                            ),
+                            parens(equals(ref(`${role.entity}Claim`), ref(`ctx.args.${role.entity}`))),
+                            methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ctx.args.${role.entity}`)),
                           ]),
                         ),
                       ),
-                      iff(
-                        not(ref(`${role.entity}Condition`)),
-                        compoundExpression([
-                          set(ref('entityValues'), raw('0')),
-                          forEach(ref(`argEntity`), ref(`ctx.args.${role.entity}.get("eq")`), [
+                      // this type is mainly applied on list queries with primaryKeys therefore we can use the get "eq" key
+                      // to check if the dynamic role condition is met
+                      compoundExpression([
+                        set(
+                          ref(`${role.entity}Condition`),
+                          parens(
+                            or([
+                              equals(
+                                ref(`${role.entity}Claim`),
+                                methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                              ),
+                              methodCall(
+                                ref(`ownerClaimsList${idx}.contains`),
+                                methodCall(ref('util.defaultIfNull'), raw(`$ctx.args.${role.entity}.get("eq")`), nul()),
+                              ),
+                            ]),
+                          ),
+                        ),
+                        iff(
+                          not(ref(`${role.entity}Condition`)),
+                          compoundExpression([
+                            set(ref('entityValues'), raw('0')),
+                            forEach(ref(`argEntity`), ref(`ctx.args.${role.entity}.get("eq")`), [
+                              iff(
+                                methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
+                                set(ref('entityValues'), raw('$entityValues + 1')),
+                              ),
+                            ]),
                             iff(
-                              methodCall(ref(`ownerClaimsList${idx}.contains`), ref('argEntity')),
-                              set(ref('entityValues'), raw('$entityValues + 1')),
+                              equals(ref('entityValues'), ref(`ctx.args.${role.entity}.get("eq").size()`)),
+                              set(ref(`${role.entity}Condition`), bool(true)),
                             ),
                           ]),
-                          iff(
-                            equals(ref('entityValues'), ref(`ctx.args.${role.entity}.get("eq").size()`)),
-                            set(ref(`${role.entity}Condition`), bool(true)),
-                          ),
-                        ]),
-                      ),
-                    ]),
-                  ),
-                  iff(
-                    ref(`${role.entity}Condition`),
-                    compoundExpression([
-                      set(ref(IS_AUTHORIZED_FLAG), bool(true)),
-                      qref(methodCall(ref('ctx.stash.put'), str('authFilter'), nul())),
-                    ]),
-                  ),
-                ]),
-                hasMultiClaims
-                  ? qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`ownerClaimsList${idx}`)))
-                  : qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`${role.entity}Claim`))),
-              ),
-            ]),
-          ),
+                        ),
+                      ]),
+                    ),
+                    iff(
+                      ref(`${role.entity}Condition`),
+                      compoundExpression([
+                        set(ref(IS_AUTHORIZED_FLAG), bool(true)),
+                        qref(methodCall(ref('ctx.stash.put'), str('authFilter'), nul())),
+                      ]),
+                    ),
+                  ]),
+                  hasMultiClaims
+                    ? qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`ownerClaimsList${idx}`)))
+                    : qref(methodCall(ref('primaryFieldMap.put'), str(role.entity), ref(`${role.entity}Claim`))),
+                ),
+              ]),
+            ),
+          ]),
         );
       });
       modelQueryExpression.push(
@@ -404,9 +642,13 @@ const generateAuthOnModelQueryExpression = (
   return [];
 };
 
-const generateAuthFilter = (roles: Array<RoleDefinition>, fields: ReadonlyArray<FieldDefinitionNode>): Array<Expression> => {
+const generateAuthFilter = (
+  roles: Array<RoleDefinition>,
+  fields: ReadonlyArray<FieldDefinitionNode>,
+  eligibility?: DynamicRoleEligibility,
+): Array<Expression> => {
   const authCollectionExp = new Array<Expression>();
-  const groupMap = new Map<string, Array<string>>();
+  const groupMap = new Map<string, Array<RoleDefinition>>();
   const groupContainsExpression = new Array<Expression>();
   if (!(roles.length > 0)) return [];
   /**
@@ -424,6 +666,8 @@ const generateAuthFilter = (roles: Array<RoleDefinition>, fields: ReadonlyArray<
    *  */
   roles.forEach((role, idx) => {
     const entityIsList = fieldIsList(fields, role.entity);
+    // the expressions this role adds, so they can be guarded by the role's eligibility flag below
+    const roleStart = authCollectionExp.length;
     if (role.strategy === 'owner') {
       const claims = role.claim!.split(IDENTITY_CLAIM_DELIMITER);
       const hasMultiClaims = claims.length > 1;
@@ -472,9 +716,9 @@ const generateAuthFilter = (roles: Array<RoleDefinition>, fields: ReadonlyArray<
       // for fields where the group is a list and the token is a list we must add every group in the claim
       if (entityIsList) {
         if (groupMap.has(role.claim!)) {
-          groupMap.get(role.claim).push(role.entity);
+          groupMap.get(role.claim).push(role);
         } else {
-          groupMap.set(role.claim!, [role.entity]);
+          groupMap.set(role.claim!, [role]);
         }
       } else {
         authCollectionExp.push(
@@ -496,14 +740,20 @@ const generateAuthFilter = (roles: Array<RoleDefinition>, fields: ReadonlyArray<
         );
       }
     }
+    authCollectionExp.push(...guardDynamicRole(eligibility, role, authCollectionExp.splice(roleStart)));
   });
-  groupMap.forEach((fieldList, groupClaim) => {
+  groupMap.forEach((roleList, groupClaim) => {
     groupContainsExpression.push(
       forEach(
         ref('group'),
         ref(`util.defaultIfNull($ctx.identity.claims.get("${groupClaim}"), [])`),
-        fieldList.map((field) =>
-          iff(not(methodCall(ref('group.isEmpty'))), qref(methodCall(ref('authFilter.add'), raw(`{"${field}": { "contains": $group }}`)))),
+        roleList.flatMap((role) =>
+          guardDynamicRole(eligibility, role, [
+            iff(
+              not(methodCall(ref('group.isEmpty'))),
+              qref(methodCall(ref('authFilter.add'), raw(`{"${role.entity}": { "contains": $group }}`))),
+            ),
+          ]),
         ),
       ),
     );
@@ -534,6 +784,7 @@ export const generateAuthExpressionForQueries = (
   fields: ReadonlyArray<FieldDefinitionNode>,
   def: ObjectTypeDefinitionNode,
   indexName: string | undefined = undefined,
+  restrictedFields: ReadonlyArray<string> = [],
 ): string => {
   const { cognitoStaticRoles, cognitoDynamicRoles, oidcStaticRoles, oidcDynamicRoles, apiKeyRoles, iamRoles, lambdaRoles } =
     splitRoles(roles);
@@ -543,55 +794,84 @@ export const generateAuthExpressionForQueries = (
   const sortKeyFields = keySchema.filter((att) => att.keyType === 'RANGE').map((att) => att.attributeName);
   const getNonPrimaryFieldRoles = (rolesToFilter: RoleDefinition[]): RoleDefinition[] =>
     rolesToFilter.filter((role) => !primaryFields.includes(role.entity));
+  // field-level read rules also apply to the fields a caller references in `filter` and in the key condition arguments
   const totalAuthExpressions: Array<Expression> = [
     setHasAuthExpression,
     set(ref(IS_AUTHORIZED_FLAG), bool(false)),
     set(ref('primaryFieldMap'), obj({})),
+    ...(restrictedFields.length > 0 ? [set(ref(READABLE_FIELDS), list([]))] : []),
+    ...generateReferencedFieldsExpression(restrictedFields, primaryFields),
   ];
-  if (providers.hasApiKey) {
-    totalAuthExpressions.push(apiKeyExpression(apiKeyRoles));
-  }
-  if (providers.hasLambda) {
-    totalAuthExpressions.push(lambdaExpression(lambdaRoles));
-  }
-  if (providers.hasIAM) {
-    totalAuthExpressions.push(
-      iamExpression({
-        roles: iamRoles,
-        adminRolesEnabled: providers.hasAdminRolesEnabled,
-        hasIdentityPoolId: providers.hasIdentityPoolId,
-        genericIamAccessEnabled: providers.genericIamAccessEnabled,
-      }),
-    );
-  }
+  totalAuthExpressions.push(...generateNonUserPoolExpressions(providers, apiKeyRoles, lambdaRoles, iamRoles, restrictedFields));
+  const userPoolExpressions = (staticRoles: Array<RoleDefinition>, dynamicRoles: Array<RoleDefinition>): Array<Expression> => {
+    const { expressions: eligibilityExpressions, eligibility } = generateDynamicRoleEligibility(dynamicRoles, restrictedFields);
+    return [
+      ...generateStaticRoleExpression(staticRoles, restrictedFields),
+      ...generateDeniedFieldsExpression(restrictedFields),
+      ...eligibilityExpressions,
+      ...generateAuthFilter(getNonPrimaryFieldRoles(dynamicRoles), fields, eligibility),
+      ...generateAuthOnModelQueryExpression(dynamicRoles, primaryFields, isIndexQuery, primaryKey, sortKeyFields, eligibility),
+    ];
+  };
   if (providers.hasUserPools) {
     totalAuthExpressions.push(
       iff(
         equals(ref('util.authType()'), str(COGNITO_AUTH_TYPE)),
-        compoundExpression([
-          ...generateStaticRoleExpression(cognitoStaticRoles),
-          ...generateAuthFilter(getNonPrimaryFieldRoles(cognitoDynamicRoles), fields),
-          ...generateAuthOnModelQueryExpression(cognitoDynamicRoles, primaryFields, isIndexQuery, primaryKey, sortKeyFields),
-        ]),
+        compoundExpression(userPoolExpressions(cognitoStaticRoles, cognitoDynamicRoles)),
       ),
     );
   }
   if (providers.hasOIDC) {
     totalAuthExpressions.push(
-      iff(
-        equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)),
-        compoundExpression([
-          ...generateStaticRoleExpression(oidcStaticRoles),
-          ...generateAuthFilter(getNonPrimaryFieldRoles(oidcDynamicRoles), fields),
-          ...generateAuthOnModelQueryExpression(oidcDynamicRoles, primaryFields, isIndexQuery, primaryKey, sortKeyFields),
-        ]),
-      ),
+      iff(equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)), compoundExpression(userPoolExpressions(oidcStaticRoles, oidcDynamicRoles))),
     );
   }
   totalAuthExpressions.push(
     iff(and([not(ref(IS_AUTHORIZED_FLAG)), methodCall(ref('util.isNull'), ref('ctx.stash.authFilter'))]), ref('util.unauthorized()')),
   );
   return printBlock('Authorization Steps')(compoundExpression([...totalAuthExpressions, emptyPayload]));
+};
+
+/**
+ * Api key, lambda and IAM authorization, with the restricted fields each matched role can read. These auth types have no
+ * dynamic roles, so a request that references a restricted field the role cannot read is rejected.
+ */
+export const generateNonUserPoolExpressions = (
+  providers: ConfiguredAuthProviders,
+  apiKeyRoles: Array<RoleDefinition>,
+  lambdaRoles: Array<RoleDefinition>,
+  iamRoles: Array<RoleDefinition>,
+  restrictedFields: ReadonlyArray<string>,
+): Array<Expression> => {
+  const expressions: Array<Expression> = [];
+  if (providers.hasApiKey) {
+    expressions.push(
+      apiKeyExpression(apiKeyRoles),
+      ...generateSingleRoleReadableExpression(API_KEY_AUTH_TYPE, apiKeyRoles, restrictedFields),
+    );
+  }
+  if (providers.hasLambda) {
+    expressions.push(
+      lambdaExpression(lambdaRoles),
+      ...generateSingleRoleReadableExpression(LAMBDA_AUTH_TYPE, lambdaRoles, restrictedFields),
+    );
+  }
+  if (providers.hasIAM) {
+    expressions.push(
+      iamExpression({
+        roles: iamRoles,
+        adminRolesEnabled: providers.hasAdminRolesEnabled,
+        hasIdentityPoolId: providers.hasIdentityPoolId,
+        genericIamAccessEnabled: providers.genericIamAccessEnabled,
+      }),
+      ...generateIamReadableExpression(iamRoles, restrictedFields, providers),
+    );
+  }
+  if (expressions.length > 0) {
+    // for a user pool / OIDC caller nothing is readable and nothing authorized yet here; its own block recomputes this
+    expressions.push(...generateDeniedFieldsExpression(restrictedFields));
+  }
+  return expressions;
 };
 
 const getKeySchemaAndPartitionKey = (
@@ -626,6 +906,16 @@ const getKeySchemaAndPartitionKey = (
 };
 
 /**
+ * The key attributes of a connection field. An index based @hasMany gives the index key schema, where a composite sort key
+ * is one attribute. A fields based @hasMany gives each primary key field, so a sort key of more than one field is added
+ * as the composite attribute the connection's key condition argument is named after.
+ */
+const relationalKeyAttributes = (keys: Array<string>): Array<string> => {
+  const separator = ModelResourceIDs.ModelCompositeKeySeparator();
+  return keys.length > 2 && !keys.some((key) => key.includes(separator)) ? [...keys, keys.slice(1).join(separator)] : keys;
+};
+
+/**
  * Generates auth filters for relational queries
  */
 export const generateAuthExpressionForRelationQuery = (
@@ -636,51 +926,44 @@ export const generateAuthExpressionForRelationQuery = (
   providers: ConfiguredAuthProviders,
   roles: Array<RoleDefinition>,
   fields: ReadonlyArray<FieldDefinitionNode>,
+  restrictedFields: ReadonlyArray<string> = [],
 ): string => {
   const { cognitoStaticRoles, cognitoDynamicRoles, oidcStaticRoles, oidcDynamicRoles, apiKeyRoles, iamRoles, lambdaRoles } =
     splitRoles(roles);
   const primaryFieldMap = getRelationalPrimaryMap(ctx, def, field, relatedModelObject);
   const getNonPrimaryFieldRoles = (rolesToFilter: RoleDefinition[]): RoleDefinition[] =>
     rolesToFilter.filter((role) => !primaryFieldMap.has(role.entity));
-  const totalAuthExpressions: Array<Expression> = [setHasAuthExpression, set(ref(IS_AUTHORIZED_FLAG), bool(false))];
-  if (providers.hasApiKey) {
-    totalAuthExpressions.push(apiKeyExpression(apiKeyRoles));
-  }
-  if (providers.hasLambda) {
-    totalAuthExpressions.push(lambdaExpression(lambdaRoles));
-  }
-  if (providers.hasIAM) {
-    totalAuthExpressions.push(
-      iamExpression({
-        roles: iamRoles,
-        adminRolesEnabled: providers.hasAdminRolesEnabled,
-        hasIdentityPoolId: providers.hasIdentityPoolId,
-        genericIamAccessEnabled: providers.genericIamAccessEnabled,
-      }),
-    );
-  }
+  const totalAuthExpressions: Array<Expression> = [
+    setHasAuthExpression,
+    set(ref(IS_AUTHORIZED_FLAG), bool(false)),
+    ...(restrictedFields.length > 0 ? [set(ref(READABLE_FIELDS), list([]))] : []),
+    // field-level read rules also apply to the fields a caller references in the connection's `filter` and key condition
+    // arguments. With an index / fields based @hasMany the primary field map keys are the key attributes of the related
+    // table, whose sort key is exposed as a key condition argument of the connection field.
+    ...generateReferencedFieldsExpression(restrictedFields, relationalKeyAttributes([...primaryFieldMap.keys()])),
+  ];
+  totalAuthExpressions.push(...generateNonUserPoolExpressions(providers, apiKeyRoles, lambdaRoles, iamRoles, restrictedFields));
+  const userPoolExpressions = (staticRoles: Array<RoleDefinition>, dynamicRoles: Array<RoleDefinition>): Array<Expression> => {
+    const { expressions: eligibilityExpressions, eligibility } = generateDynamicRoleEligibility(dynamicRoles, restrictedFields);
+    return [
+      ...generateStaticRoleExpression(staticRoles, restrictedFields),
+      ...generateDeniedFieldsExpression(restrictedFields),
+      ...eligibilityExpressions,
+      ...generateAuthFilter(getNonPrimaryFieldRoles(dynamicRoles), fields, eligibility),
+      ...generateAuthOnRelationalModelQueryExpression(dynamicRoles, primaryFieldMap, eligibility),
+    ];
+  };
   if (providers.hasUserPools) {
     totalAuthExpressions.push(
       iff(
         equals(ref('util.authType()'), str(COGNITO_AUTH_TYPE)),
-        compoundExpression([
-          ...generateStaticRoleExpression(cognitoStaticRoles),
-          ...generateAuthFilter(getNonPrimaryFieldRoles(cognitoDynamicRoles), fields),
-          ...generateAuthOnRelationalModelQueryExpression(cognitoDynamicRoles, primaryFieldMap),
-        ]),
+        compoundExpression(userPoolExpressions(cognitoStaticRoles, cognitoDynamicRoles)),
       ),
     );
   }
   if (providers.hasOIDC) {
     totalAuthExpressions.push(
-      iff(
-        equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)),
-        compoundExpression([
-          ...generateStaticRoleExpression(oidcStaticRoles),
-          ...generateAuthFilter(getNonPrimaryFieldRoles(oidcDynamicRoles), fields),
-          ...generateAuthOnRelationalModelQueryExpression(oidcDynamicRoles, primaryFieldMap),
-        ]),
-      ),
+      iff(equals(ref('util.authType()'), str(OIDC_AUTH_TYPE)), compoundExpression(userPoolExpressions(oidcStaticRoles, oidcDynamicRoles))),
     );
   }
   totalAuthExpressions.push(

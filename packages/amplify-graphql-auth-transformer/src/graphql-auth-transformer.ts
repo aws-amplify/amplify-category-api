@@ -528,9 +528,19 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
       });
 
       const subscriptionFieldNames = getSubscriptionFieldNames(this.modelDirectiveConfig.get(modelName)!);
-      const subscriptionRoles = acm.getRolesPerOperation('listen').map((role) => this.roleMap.get(role)!);
+      const { roleDefinitions: subscriptionRoles, restrictedFields: subscriptionRestrictedFields } = this.getReadRolesWithRestrictedFields(
+        acm,
+        'listen',
+      );
       subscriptionFieldNames.forEach((subscription) => {
-        this.protectSubscriptionResolver(context, subscription.typeName, subscription.fieldName, subscriptionRoles, def);
+        this.protectSubscriptionResolver(
+          context,
+          subscription.typeName,
+          subscription.fieldName,
+          subscriptionRoles,
+          def,
+          subscriptionRestrictedFields,
+        );
       });
 
       if (context.transformParameters.useSubUsernameForDefaultIdentityClaim) {
@@ -694,7 +704,16 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     acm: AccessControlMatrix,
   ): void => {
     const resolver = ctx.resolvers.getResolver(typeName, fieldName) as TransformerResolverProvider;
-    const roleDefinitions = acm.getRolesPerOperation('get').map((r) => this.roleMap.get(r)!);
+    // the primary key arguments of `get` name fields like a list key condition does, so the same read rules apply to them.
+    // The `get` field's arguments are the primary key fields, and it has no other field argument, so only restricted key
+    // fields matter.
+    const { roleDefinitions, restrictedFields: restrictedReadFields } = this.getReadRolesWithRestrictedFields(acm, 'get');
+    const keyArguments =
+      ctx.output
+        .getObject(typeName)
+        ?.fields?.find((field) => field.name.value === fieldName)
+        ?.arguments?.map((argument) => argument.name.value) ?? [];
+    const restrictedFields = restrictedReadFields.filter((field) => keyArguments.includes(field));
     const authExpression = this.getVtlGenerator(ctx, def.name.value).generateAuthExpressionForQueries(
       ctx,
       this.configuredAuthProviders,
@@ -702,11 +721,32 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
       def.fields ?? [],
       def,
       undefined,
+      restrictedFields,
     );
     resolver.addToSlot(
       'auth',
       MappingTemplate.s3MappingTemplateFromString(authExpression, `${typeName}.${fieldName}.{slotName}.{slotIndex}.req.vtl`),
     );
+  };
+
+  /**
+   * Role definitions for a read operation, plus the fields whose read access is stricter than the model level.
+   * A caller may only reference a restricted field in `filter` or in a key condition argument when a role that matched
+   * can read that field (the same rule the field resolver applies to the projection).
+   * Each role is copied so `readableFields` is not shared with the other operations' role definitions.
+   */
+  private getReadRolesWithRestrictedFields = (
+    acm: AccessControlMatrix,
+    operation: 'get' | 'list' | 'sync' | 'listen',
+  ): { roleDefinitions: Array<RoleDefinition>; restrictedFields: Array<string> } => {
+    const roleNames = acm.getRolesPerOperation(operation);
+    const resources = acm.getResources();
+    const restrictedFields = resources.filter((resource) => roleNames.some((role) => !acm.isAllowed(role, resource, operation)));
+    const roleDefinitions = roleNames.map((role) => ({
+      ...this.roleMap.get(role)!,
+      readableFields: resources.filter((resource) => acm.isAllowed(role, resource, operation)),
+    }));
+    return { roleDefinitions, restrictedFields };
   };
 
   protectListResolver = (
@@ -718,7 +758,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     indexName?: string,
   ): void => {
     const resolver = ctx.resolvers.getResolver(typeName, fieldName) as TransformerResolverProvider;
-    const roleDefinitions = acm.getRolesPerOperation('list').map((r) => this.roleMap.get(r)!);
+    const { roleDefinitions, restrictedFields } = this.getReadRolesWithRestrictedFields(acm, 'list');
     const authExpression = this.getVtlGenerator(ctx, def.name.value).generateAuthExpressionForQueries(
       ctx,
       this.configuredAuthProviders,
@@ -726,6 +766,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
       def.fields ?? [],
       def,
       indexName,
+      restrictedFields,
     );
     resolver.addToSlot(
       'auth',
@@ -755,7 +796,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     if (this.authModelConfig.has(relatedModelName)) {
       const acm = this.authModelConfig.get(relatedModelName);
       // Get read roles and definitions for related model
-      const roleDefinitions = [
+      const relatedRoleNames = [
         ...new Set([
           ...acm.getRolesPerOperation('get'),
           ...acm.getRolesPerOperation('list'),
@@ -763,7 +804,13 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
           ...acm.getRolesPerOperation('search'),
           ...acm.getRolesPerOperation('listen'),
         ]),
-      ].map((r) => this.roleMap.get(r)!);
+      ];
+      // the connection field takes `filter` / key condition arguments like a list query, so the related model's list rules apply to them
+      const { restrictedFields: relatedRestrictedFields } = this.getReadRolesWithRestrictedFields(acm, 'list');
+      const roleDefinitions = relatedRoleNames.map((r) => ({
+        ...this.roleMap.get(r)!,
+        ...(relatedRestrictedFields.length > 0 ? { readableFields: acm.getResources().filter((f) => acm.isAllowed(r, f, 'list')) } : {}),
+      }));
       relatedAuthExpression = this.getVtlGenerator(ctx, relatedModelName).generateAuthExpressionForRelationQuery(
         ctx,
         def,
@@ -772,6 +819,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
         this.configuredAuthProviders,
         roleDefinitions,
         relatedModelObject.fields ?? [],
+        relatedRestrictedFields,
       );
 
       // When the default redaction is false, it means no field resolver is involved
@@ -878,7 +926,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
   ): void => {
     if (ctx.isProjectUsingDataStore()) {
       const resolver = ctx.resolvers.getResolver(typeName, fieldName) as TransformerResolverProvider;
-      const roleDefinitions = acm.getRolesPerOperation('sync').map((r) => this.roleMap.get(r)!);
+      const { roleDefinitions, restrictedFields } = this.getReadRolesWithRestrictedFields(acm, 'sync');
       const authExpression = this.getVtlGenerator(ctx, def.name.value).generateAuthExpressionForQueries(
         ctx,
         this.configuredAuthProviders,
@@ -886,6 +934,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
         def.fields ?? [],
         def,
         undefined,
+        restrictedFields,
       );
       resolver.addToSlot(
         'auth',
@@ -935,6 +984,8 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
       readRoleDefinitions,
       modelFields,
       allowedAggFields,
+      // fields some search role cannot read (`allowedAggFields` is copied before these are appended)
+      acmFields.filter((field) => !leastAllowedFields.includes(field)),
     );
     resolver.addToSlot(
       'auth',
@@ -1134,11 +1185,13 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     fieldName: string,
     subscriptionRoles: Array<RoleDefinition>,
     def: ObjectTypeDefinitionNode,
+    restrictedFields: ReadonlyArray<string> = [],
   ): void => {
     const resolver = ctx.resolvers.getResolver(typeName, fieldName) as TransformerResolverProvider;
     const authExpression = this.getVtlGenerator(ctx, def.name.value).generateAuthExpressionForSubscriptions(
       this.configuredAuthProviders,
       subscriptionRoles,
+      restrictedFields,
     );
     resolver.addToSlot(
       'auth',
