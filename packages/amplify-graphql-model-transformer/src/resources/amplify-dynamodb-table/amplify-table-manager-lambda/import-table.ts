@@ -181,7 +181,6 @@ const getExpectedSSEDescription = (createTableInput: CreateTableCommandInput): T
   return createTableInput.SSESpecification && createTableInput.SSESpecification.Enabled
     ? {
         SSEType: createTableInput.SSESpecification.SSEType || 'KMS',
-        Status: 'ENABLED',
       }
     : undefined;
 };

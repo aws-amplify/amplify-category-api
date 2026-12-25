@@ -1,12 +1,17 @@
-import { addApi, amplifyPush } from 'amplify-category-api-e2e-core';
+import * as path from 'path';
+import * as fs from 'fs-extra';
+import { addApi, addSearchableEncryptionOverride, amplifyPush } from 'amplify-category-api-e2e-core';
 
 import { getApiKey, configureAmplify, getConfiguredAppsyncClientAPIKeyAuth } from '../authHelper';
 
 import { updateSchemaInTestProject, testMutations, testQueries } from '../common';
 
 export async function runTest(projectDir: string, testModule: any) {
-  await addApi(projectDir, { transformerVersion: 1 });
+  // v2 so the search domain can be encrypted; the v1 transformer has no encryption settings.
+  await addApi(projectDir, { transformerVersion: 2 });
   updateSchemaInTestProject(projectDir, testModule.schema);
+  const apiName = fs.readdirSync(path.join(projectDir, 'amplify', 'backend', 'api'))[0];
+  await addSearchableEncryptionOverride(projectDir, apiName);
   await amplifyPush(projectDir);
   await new Promise<void>((res) => setTimeout(() => res(), 60000));
 
@@ -21,7 +26,7 @@ export async function runTest(projectDir: string, testModule: any) {
 
 // schema
 export const schema = `
-type Post @model @searchable {
+type Post @model @searchable @auth(rules: [{ allow: public }]) {
   id: ID!
   title: String!
   createdAt: String!
