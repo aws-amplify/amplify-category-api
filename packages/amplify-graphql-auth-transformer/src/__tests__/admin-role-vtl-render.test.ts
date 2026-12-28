@@ -8,8 +8,9 @@ import { ModelTransformer } from '@aws-amplify/graphql-model-transformer';
 import { constructDataSourceStrategies } from '@aws-amplify/graphql-transformer-core';
 import { mockSqlDataSourceStrategy, testTransform } from '@aws-amplify/graphql-transformer-test-utils';
 import { PrimaryKeyTransformer } from '@aws-amplify/graphql-index-transformer';
-import { print } from 'graphql-mapping-template';
+import { iff, print, ref } from 'graphql-mapping-template';
 import { AuthTransformer } from '../graphql-auth-transformer';
+import { callerMatchesAdminRoleCondition } from '../vtl-generator/common';
 import { iamAdminRoleCheckExpression } from '../vtl-generator/ddb/resolvers/helpers';
 
 /**
@@ -44,7 +45,7 @@ const getSimulator = (): AmplifyAppSyncSimulator => {
 
 type Result = { returnedEarly: boolean; adminRoles: string[] | undefined; hadException: boolean };
 
-const render = (template: string, userArn: string, adminRoles: string[] = ADMIN_ROLES, iam = true): Result => {
+const render = (template: string, userArn: string, adminRoles: string[] = ADMIN_ROLES, iam = true, authType?: string): Result => {
   const content = template
     .split('$util.authType()')
     .join('$ctx.stash.harnessAuthType')
@@ -65,7 +66,7 @@ const render = (template: string, userArn: string, adminRoles: string[] = ADMIN_
         jwt: { iss: 'https://cognito-idp.us-fake-1.amazonaws.com/us-fake-1_pool', sub: 'sub', 'cognito:username': 'user' },
       } as any);
   const stash = {
-    harnessAuthType: iam ? 'IAM Authorization' : 'User Pool Authorization',
+    harnessAuthType: authType ?? (iam ? 'IAM Authorization' : 'User Pool Authorization'),
     authRole: AUTH_ROLE,
     unauthRole: UNAUTH_ROLE,
     adminRoles,
@@ -110,6 +111,8 @@ const cases: Array<[string, string, string[]]> = [
   ['an arn that embeds an assumed-role arn', `arn:aws:sts::${ACCOUNT}:assumed-role/X/${sts('assumed-role/AdminRole/y')}`, []],
   ['an assumed role in the China partition', sts('assumed-role/AdminRole/s', 'aws-cn'), ['AdminRole']],
   ['an assumed role in the GovCloud partition', sts('assumed-role/AdminRole/s', 'aws-us-gov'), ['AdminRole']],
+  ['a resource with a fourth part', sts('assumed-role/AdminRole/a/b'), []],
+  ['an arn with a seventh field', sts('assumed-role/AdminRole/s:x'), []],
   ['an empty arn', '', []],
 ];
 
@@ -153,5 +156,57 @@ describe('admin role check in the SQL resolver passes one admin rule', () => {
       'Other',
     ]);
     expect(result.adminRoles).toEqual(['StudioAdmin', 'StudioAdmin/CognitoIdentityCredentials']);
+  });
+});
+
+describe('admin role check with another authorization type', () => {
+  it('does not hand an admin rule to the SQL resolver when the request is not IAM authorized', () => {
+    const result = render(sqlGetTemplate, sts('assumed-role/AdminRole/any-session'), ADMIN_ROLES, true, 'User Pool Authorization');
+    expect(result.hadException).toBe(false);
+    expect(result.adminRoles).toBeUndefined();
+  });
+
+  it('hands an admin rule to the SQL resolver for the same caller when the request is IAM authorized', () => {
+    expect(render(sqlGetTemplate, sts('assumed-role/AdminRole/any-session')).adminRoles).toEqual(['AdminRole']);
+  });
+});
+
+describe('admin role condition precedence', () => {
+  // the simulator evaluates left to right, Velocity evaluates `&&` before `||`; the condition has to give the same answer in both
+  const printed = print(iff(callerMatchesAdminRoleCondition, ref('x')));
+  const condition = /#if\((.*)\)/.exec(printed)![1];
+
+  const evaluateWithStandardPrecedence = (vars: Record<string, string>): boolean => {
+    const js = condition
+      .replace(/\$([A-Za-z.]+)/g, (_, name: string) => `v[${JSON.stringify(name)}]`)
+      .replace(/ == /g, ' === ')
+      .replace(/ != /g, ' !== ');
+    // eslint-disable-next-line no-new-func
+    return new Function('v', `return (${js});`)(vars) as boolean;
+  };
+  const vars = (adminRole: string, callerRole: string, userArn: string): Record<string, string> => ({
+    adminRole,
+    callerRole,
+    callerRoleWithSession: `${callerRole}/CognitoIdentityCredentials`,
+    'ctx.identity.userArn': userArn,
+    'ctx.stash.authRole': AUTH_ROLE,
+    'ctx.stash.unauthRole': UNAUTH_ROLE,
+  });
+
+  it('parenthesises the group of alternatives', () => {
+    expect(condition).toContain('&& ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) &&');
+  });
+
+  it.each([
+    ['auth role', 'authRole', AUTH_ROLE],
+    ['unauth role', 'unauthRole', UNAUTH_ROLE],
+  ])('never matches the identity pool %s entry with standard precedence', (_, role, arn) => {
+    expect(evaluateWithStandardPrecedence(vars(role, role, arn))).toBe(false);
+    expect(evaluateWithStandardPrecedence(vars(`${role}/CognitoIdentityCredentials`, role, arn))).toBe(false);
+  });
+
+  it('still matches a configured role with standard precedence', () => {
+    expect(evaluateWithStandardPrecedence(vars('AdminRole', 'AdminRole', sts('assumed-role/AdminRole/s')))).toBe(true);
+    expect(evaluateWithStandardPrecedence(vars('Other', 'AdminRole', sts('assumed-role/AdminRole/s')))).toBe(false);
   });
 });

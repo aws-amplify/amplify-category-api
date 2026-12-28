@@ -37,6 +37,7 @@ describe('SQL resolvers anchor admin role matching on the assumed-role name segm
     expect(vtl).toContain('"roles": $matchedAdminRoles');
     expect(vtl).toContain('#if( $callerArnParts.size() == 6 && $callerArnParts.get(0) == "arn" && $callerArnParts.get(2) == "sts" )');
     expect(vtl).toContain('$callerResourceParts.get(0) == "assumed-role"');
+    expect(vtl).toContain('&& ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) &&');
     expect(vtl).not.toContain('.contains(');
   });
 });

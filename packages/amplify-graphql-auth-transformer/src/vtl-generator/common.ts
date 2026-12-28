@@ -1,4 +1,4 @@
-import { and, bool, equals, Expression, methodCall, notEquals, or, qref, raw, ref, str } from 'graphql-mapping-template';
+import { and, bool, equals, Expression, methodCall, notEquals, or, parens, qref, raw, ref, str } from 'graphql-mapping-template';
 import { IAM_AUTH_TYPE } from '../utils';
 
 // note in the resolver that operation is protected by auth
@@ -46,7 +46,8 @@ export const parseCallerAssumedRoleExpression: Expression = raw(
  */
 export const callerMatchesAdminRoleCondition: Expression = and([
   notEquals(ref('callerRole'), str('')),
-  or([equals(ref('adminRole'), ref('callerRole')), equals(ref('adminRole'), ref('callerRoleWithSession'))]),
+  // parenthesised so that the exclusions below apply under both left to right and `&&` before `||` evaluation
+  parens(or([equals(ref('adminRole'), ref('callerRole')), equals(ref('adminRole'), ref('callerRoleWithSession'))])),
   notEquals(ref('ctx.identity.userArn'), ref('ctx.stash.authRole')),
   notEquals(ref('ctx.identity.userArn'), ref('ctx.stash.unauthRole')),
 ]);
