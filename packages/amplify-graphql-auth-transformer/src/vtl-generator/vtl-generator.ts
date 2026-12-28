@@ -41,6 +41,7 @@ export interface AuthVTLGenerator {
     fields: ReadonlyArray<FieldDefinitionNode>,
     def: ObjectTypeDefinitionNode,
     indexName: string | undefined, // Default 'undefined'
+    restrictedFields?: ReadonlyArray<string>,
   ) => string;
 
   generateAuthExpressionForSearchQueries: (
@@ -48,9 +49,14 @@ export interface AuthVTLGenerator {
     roles: Array<RoleDefinition>,
     fields: ReadonlyArray<FieldDefinitionNode>,
     allowedAggFields: Array<string>,
+    restrictedFields?: ReadonlyArray<string>,
   ) => string;
 
-  generateAuthExpressionForSubscriptions: (providers: ConfiguredAuthProviders, roles: Array<RoleDefinition>) => string;
+  generateAuthExpressionForSubscriptions: (
+    providers: ConfiguredAuthProviders,
+    roles: Array<RoleDefinition>,
+    restrictedFields?: ReadonlyArray<string>,
+  ) => string;
 
   setDeniedFieldFlag: (operation: string, subscriptionsEnabled: boolean) => string;
 
@@ -62,6 +68,7 @@ export interface AuthVTLGenerator {
     providers: ConfiguredAuthProviders,
     roles: Array<RoleDefinition>,
     fields: ReadonlyArray<FieldDefinitionNode>,
+    restrictedFields?: ReadonlyArray<string>,
   ) => string;
 
   generateFieldResolverForOwner: (entity: string) => string;

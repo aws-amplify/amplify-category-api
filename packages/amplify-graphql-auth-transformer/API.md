@@ -149,7 +149,7 @@ export class AuthTransformer extends TransformerAuthBase implements TransformerA
     // (undocumented)
     protectSearchResolver: (ctx: TransformerContextProvider, def: ObjectTypeDefinitionNode, typeName: string, fieldName: string, acm: AccessControlMatrix) => void;
     // (undocumented)
-    protectSubscriptionResolver: (ctx: TransformerContextProvider, typeName: string, fieldName: string, subscriptionRoles: Array<RoleDefinition>, def: ObjectTypeDefinitionNode) => void;
+    protectSubscriptionResolver: (ctx: TransformerContextProvider, typeName: string, fieldName: string, subscriptionRoles: Array<RoleDefinition>, def: ObjectTypeDefinitionNode, restrictedFields?: ReadonlyArray<string>) => void;
     // (undocumented)
     protectSyncResolver: (ctx: TransformerContextProvider, def: ObjectTypeDefinitionNode, typeName: string, fieldName: string, acm: AccessControlMatrix) => void;
     // (undocumented)
@@ -262,6 +262,9 @@ export const ON_UPDATE_FIELD = "onUpdate";
 export const READ_MODEL_OPERATIONS: ModelOperation[];
 
 // @public (undocumented)
+export const READABLE_FIELDS = "readableFields";
+
+// @public (undocumented)
 export const RELATIONAL_DIRECTIVES: string[];
 
 // @public (undocumented)
@@ -288,6 +291,8 @@ export interface RoleDefinition {
     nullAllowedFields?: Array<string>;
     // (undocumented)
     provider: AuthProvider;
+    // (undocumented)
+    readableFields?: Array<string>;
     // (undocumented)
     static: boolean;
     // (undocumented)
