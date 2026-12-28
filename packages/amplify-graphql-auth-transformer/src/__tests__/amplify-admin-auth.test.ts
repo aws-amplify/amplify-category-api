@@ -493,11 +493,11 @@ test('admin role check anchors each admin role on the caller assumed role name s
   );
   expect(adminRoleCheckResolvers.length).toBeGreaterThan(0);
   adminRoleCheckResolvers.forEach((vtl) => {
-    // the `${...}` sequences are Velocity interpolations in the generated template, not JavaScript template placeholders
-    // eslint-disable-next-line no-template-curly-in-string
-    expect(vtl).toContain('#set( $userArnWithTrailingSlash = "${ctx.identity.userArn}/" )');
-    // eslint-disable-next-line no-template-curly-in-string
-    expect(vtl).toContain('$userArnWithTrailingSlash.contains(":assumed-role/${adminRole}/")');
+    // the caller arn is parsed into its fields and compared exactly (see admin-role-vtl-render.test.ts for rendered cases)
+    expect(vtl).toContain('$callerArnParts.get(2) == "sts"');
+    expect(vtl).toContain('$callerResourceParts.get(0) == "assumed-role"');
+    expect(vtl).toContain('$adminRole == $callerRole');
+    expect(vtl).not.toContain('userArnWithTrailingSlash');
   });
 
   // an unanchored search of the caller arn is the over-broad match this check exists to prevent
