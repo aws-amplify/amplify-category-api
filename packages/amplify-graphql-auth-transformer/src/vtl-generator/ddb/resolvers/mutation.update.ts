@@ -20,7 +20,6 @@ import {
   printBlock,
   ifElse,
   nul,
-  or,
 } from 'graphql-mapping-template';
 import {
   API_KEY_AUTH_TYPE,
@@ -46,6 +45,7 @@ import {
   iamAdminRoleCheckExpression,
   generateOwnerClaimExpression,
   generateOwnerClaimListExpression,
+  generateOwnerMatchCondition,
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
   generateIAMAccessCheck,
@@ -202,10 +202,7 @@ const dynamicGroupRoleExpression = (roles: Array<RoleDefinition>, fields: Readon
                   ? [
                       forEach(ref('allowedOwner'), ref(`ownerEntity${idx}`), [
                         iff(
-                          or([
-                            equals(ref('allowedOwner'), ref(`ownerClaim${idx}`)),
-                            methodCall(ref(`ownerClaimsList${idx}.contains`), ref('allowedOwner')),
-                          ]),
+                          generateOwnerMatchCondition('allowedOwner', `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                           addAllowedFieldsIfElse(
                             `ownerAllowedFields${idx}`,
                             `ownerNullAllowedFields${idx}`,
@@ -217,10 +214,7 @@ const dynamicGroupRoleExpression = (roles: Array<RoleDefinition>, fields: Readon
                     ]
                   : [
                       iff(
-                        or([
-                          equals(ref(`ownerEntity${idx}`), ref(`ownerClaim${idx}`)),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ownerEntity${idx}`)),
-                        ]),
+                        generateOwnerMatchCondition(`ownerEntity${idx}`, `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                         addAllowedFieldsIfElse(`ownerAllowedFields${idx}`, `ownerNullAllowedFields${idx}`, `isAuthorizedOnAllFields${idx}`),
                       ),
                     ]),

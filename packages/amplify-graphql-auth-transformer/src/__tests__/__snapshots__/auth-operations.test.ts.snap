@@ -27,7 +27,7 @@ $util.unauthorized()
       #set( $ownerAllowedFields0 = ["email","nick","id","_version","_deleted","_lastChangedAt"] )
       #set( $ownerNullAllowedFields0 = [] )
       #set( $isAuthorizedOnAllFields0 = false )
-      #if( $ownerEntity0 == $ownerClaim0 || $ownerClaimsList0.contains($ownerEntity0) )
+      #if( $ownerEntity0 == $ownerClaim0 || (!$ownerEntity0.contains("::") && $ownerClaimsList0.contains($ownerEntity0)) )
         #if( $isAuthorizedOnAllFields0 )
           #set( $isAuthorized = true )
         #else
