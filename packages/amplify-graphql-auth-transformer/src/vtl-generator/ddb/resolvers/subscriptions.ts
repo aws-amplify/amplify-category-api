@@ -35,6 +35,7 @@ import {
   emptyPayload,
   generateOwnerClaimExpression,
   generateOwnerClaimListExpression,
+  generateOwnerMatchCondition,
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
   getIdentityClaimExp,
@@ -82,10 +83,7 @@ const dynamicRoleExpression = (roles: Array<RoleDefinition>, eligibility?: Dynam
                 and([not(ref(IS_AUTHORIZED_FLAG)), not(methodCall(ref('util.isNullOrEmpty'), ref(`ownerEntity${idx}`)))]),
                 compoundExpression([
                   ifElse(
-                    or([
-                      equals(ref(`ownerEntity${idx}`), ref(`ownerClaim${idx}`)),
-                      methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ownerEntity${idx}`)),
-                    ]),
+                    generateOwnerMatchCondition(`ownerEntity${idx}`, `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                     compoundExpression([set(ref(IS_AUTHORIZED_FLAG), bool(true)), set(ref(HAS_VALID_OWNER_ARGUMENT_FLAG), bool(true))]),
                     methodCall(ref('util.unauthorized')),
                   ),

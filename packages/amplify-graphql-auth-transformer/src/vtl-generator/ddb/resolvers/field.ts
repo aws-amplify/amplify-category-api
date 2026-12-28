@@ -20,7 +20,6 @@ import {
   qref,
   obj,
   list,
-  or,
   ret,
 } from 'graphql-mapping-template';
 import {
@@ -43,6 +42,7 @@ import {
   getIdentityClaimExp,
   generateOwnerClaimExpression,
   generateOwnerClaimListExpression,
+  generateOwnerMatchCondition,
   generateOwnerMultiClaimExpression,
   generateInvalidClaimsCondition,
 } from './helpers';
@@ -70,20 +70,14 @@ const generateDynamicAuthReadExpression = (roles: Array<RoleDefinition>, fields:
                   ? [
                       forEach(ref('allowedOwner'), ref(`ownerEntity${idx}`), [
                         iff(
-                          or([
-                            equals(ref('allowedOwner'), ref(`ownerClaim${idx}`)),
-                            methodCall(ref(`ownerClaimsList${idx}.contains`), ref('allowedOwner')),
-                          ]),
+                          generateOwnerMatchCondition('allowedOwner', `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                           compoundExpression([set(ref(IS_AUTHORIZED_FLAG), bool(true)), raw('#break')]),
                         ),
                       ]),
                     ]
                   : [
                       iff(
-                        or([
-                          equals(ref(`ownerEntity${idx}`), ref(`ownerClaim${idx}`)),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ownerEntity${idx}`)),
-                        ]),
+                        generateOwnerMatchCondition(`ownerEntity${idx}`, `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                         set(ref(IS_AUTHORIZED_FLAG), bool(true)),
                       ),
                     ]),

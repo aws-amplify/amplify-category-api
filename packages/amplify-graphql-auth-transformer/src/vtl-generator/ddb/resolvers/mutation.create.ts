@@ -18,7 +18,6 @@ import {
   str,
   printBlock,
   ifElse,
-  or,
 } from 'graphql-mapping-template';
 import { TransformerContextProvider } from '@aws-amplify/graphql-transformer-interfaces';
 import {
@@ -44,6 +43,7 @@ import {
   iamAdminRoleCheckExpression,
   generateOwnerClaimExpression,
   generateOwnerClaimListExpression,
+  generateOwnerMatchCondition,
   generatePopulateOwnerField,
   addAllowedFieldsIfElse,
   generateOwnerMultiClaimExpression,
@@ -200,20 +200,14 @@ const dynamicRoleExpression = (
                   ? [
                       forEach(ref('allowedOwner'), ref(`ownerEntity${idx}`), [
                         iff(
-                          or([
-                            equals(ref('allowedOwner'), ref(`ownerClaim${idx}`)),
-                            methodCall(ref(`ownerClaimsList${idx}.contains`), ref('allowedOwner')),
-                          ]),
+                          generateOwnerMatchCondition('allowedOwner', `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                           addAllowedFieldsIfElse(`ownerAllowedFields${idx}`, `isAuthorizedOnAllFields${idx}`, true),
                         ),
                       ]),
                     ]
                   : [
                       iff(
-                        or([
-                          equals(ref(`ownerClaim${idx}`), ref(`ownerEntity${idx}`)),
-                          methodCall(ref(`ownerClaimsList${idx}.contains`), ref(`ownerEntity${idx}`)),
-                        ]),
+                        generateOwnerMatchCondition(`ownerEntity${idx}`, `ownerClaim${idx}`, `ownerClaimsList${idx}`),
                         addAllowedFieldsIfElse(`ownerAllowedFields${idx}`, `isAuthorizedOnAllFields${idx}`),
                       ),
                     ]),
