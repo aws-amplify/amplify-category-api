@@ -29,6 +29,7 @@ import { KMSClient, CreateKeyCommand, ScheduleKeyDeletionCommand } from '@aws-sd
 import { knex } from 'knex';
 import axios from 'axios';
 import { sleep } from './sleep';
+import { retry, RetrySettings } from './retrier';
 
 const DEFAULT_DB_INSTANCE_TYPE = 'db.m5.large';
 const DEFAULT_DB_STORAGE = 8;
@@ -515,6 +516,35 @@ export const clearTestDataUsingDataApi = async (clusterInfo: ClusterInfo, region
 };
 
 /**
+ * Polls until the database accepts a connection, and throws if it does not within the allotted time.
+ * @param checkConnection Resolves once a connection to the database succeeds, rejects otherwise
+ * @param settings Retry limits, defaults to every 15 seconds for up to 5 minutes
+ */
+export const waitForDatabaseConnection = async (
+  checkConnection: () => Promise<unknown>,
+  settings: Partial<RetrySettings> = {},
+): Promise<void> => {
+  let lastError: unknown;
+  try {
+    await retry(
+      async () => {
+        try {
+          await checkConnection();
+          return true;
+        } catch (err) {
+          lastError = err;
+          throw err;
+        }
+      },
+      (connected) => connected === true,
+      { delayMS: 15 * 1000, timeoutMS: 5 * 60 * 1000, stopOnError: false, ...settings },
+    );
+  } catch (err) {
+    throw new Error(`Timed out waiting for the database to accept connections: ${(lastError as Error)?.message ?? lastError}`);
+  }
+};
+
+/**
  * Clear data/records in the database left by previous test with Knex direct database connection, applicable to RDS MySQL instance
  * @param config Configuration of the database instance
  * @param endpoint host/endpoint of the RDS instance
@@ -545,6 +575,11 @@ export const clearTestDataUsingDirectConnection = async (config: RDSConfig, endp
   });
 
   try {
+    // A fixed sleep is not enough for the security group change to be reachable from the test runner, so poll until
+    // the database accepts connections. Any failure after this point is thrown so a failed cleanup fails the setup
+    // instead of leaving stale rows behind for the next test.
+    await waitForDatabaseConnection(() => dbAdapter.executeQuery('SELECT 1'));
+
     await dbAdapter.executeQuery('SET FOREIGN_KEY_CHECKS = 0');
     const tables = await dbAdapter.executeQuery(`
       SELECT TABLE_NAME
@@ -561,24 +596,22 @@ export const clearTestDataUsingDirectConnection = async (config: RDSConfig, endp
     }
 
     await dbAdapter.executeQuery('SET FOREIGN_KEY_CHECKS = 1');
-  } catch (err) {
-    console.log(err);
+  } finally {
+    dbAdapter.cleanup();
+
+    await Promise.all(
+      ipAddresses.map((ip) =>
+        removeRDSPortInboundRule({
+          region: config.region,
+          port: port,
+          cidrIp: ip,
+        }),
+      ),
+    );
+
+    console.log('Waiting for the security rules to take effect');
+    await sleep(5 * 60 * 1000);
   }
-
-  dbAdapter.cleanup();
-
-  await Promise.all(
-    ipAddresses.map((ip) =>
-      removeRDSPortInboundRule({
-        region: config.region,
-        port: port,
-        cidrIp: ip,
-      }),
-    ),
-  );
-
-  console.log('Waiting for the security rules to take effect');
-  await sleep(5 * 60 * 1000);
 
   console.log(`[MySQL] Database [${config.dbname}] - data cleared and all tables truncated`);
 };
