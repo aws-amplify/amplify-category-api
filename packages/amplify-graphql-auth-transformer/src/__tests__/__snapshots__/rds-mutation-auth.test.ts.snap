@@ -18,7 +18,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -99,7 +99,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -180,7 +180,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -238,7 +238,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -318,7 +318,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -398,7 +398,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -455,7 +455,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -534,7 +534,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -613,7 +613,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -669,7 +669,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -748,7 +748,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -827,7 +827,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -883,7 +883,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -964,7 +964,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1045,7 +1045,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1103,7 +1103,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1184,7 +1184,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1265,7 +1265,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1323,7 +1323,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1411,7 +1411,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1499,7 +1499,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1564,7 +1564,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1646,7 +1646,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1728,7 +1728,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1787,7 +1787,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1869,7 +1869,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -1951,7 +1951,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2010,7 +2010,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2089,7 +2089,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2168,7 +2168,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2224,7 +2224,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2305,7 +2305,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2386,7 +2386,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2444,7 +2444,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2524,7 +2524,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2604,7 +2604,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2661,7 +2661,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2740,7 +2740,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2819,7 +2819,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2875,7 +2875,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -2957,7 +2957,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3039,7 +3039,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3098,7 +3098,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3180,7 +3180,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3262,7 +3262,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3321,7 +3321,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3409,7 +3409,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3497,7 +3497,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3562,7 +3562,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3644,7 +3644,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3726,7 +3726,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3785,7 +3785,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3867,7 +3867,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
@@ -3949,7 +3949,7 @@ $util.qr($ctx.stash.put(\\"hasAuth\\", true))
   #end
 #end
   #foreach( $adminRole in $ctx.stash.adminRoles )
-    #if( $callerRole != \\"\\" && $adminRole == $callerRole || $adminRole == $callerRoleWithSession && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
+    #if( $callerRole != \\"\\" && ($adminRole == $callerRole || $adminRole == $callerRoleWithSession) && $ctx.identity.userArn != $ctx.stash.authRole && $ctx.identity.userArn != $ctx.stash.unauthRole )
       $util.qr($matchedAdminRoles.add($adminRole))
     #end
   #end
