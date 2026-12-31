@@ -74,9 +74,9 @@ const appendToCDKContext = (projectPath: string, additionalContext: Record<strin
  * whole-project typecheck).
  *
  * The CLI must also be new enough to read the cloud assembly schema emitted by `aws-cdk-lib@latest` (e.g. aws-cdk-lib 2.275.0 emits schema
- * 55.0.0, which requires CLI >= 2.1146.1).
+ * 55.0.0, which requires CLI >= 2.1146.1; aws-cdk-lib 2.280.1 emits schema 56.0.0, which requires CLI >= 2.1153.0).
  */
-const CDK_CLI_VERSION = '2.1146.1';
+const CDK_CLI_VERSION = '2.1153.0';
 
 /**
  * Removes the whole-project `tsc` typecheck from the generated `cdk.json` synth command.

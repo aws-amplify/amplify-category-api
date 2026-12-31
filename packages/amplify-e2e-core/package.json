@@ -50,7 +50,7 @@
     "jest-environment-node": "^29.0.0",
     "knex": "~2.4.0",
     "lodash": "^4.17.23",
-    "mysql2": "~3.9.7",
+    "mysql2": "^3.25.0",
     "node-fetch": "^2.6.7",
     "node-pty": "beta",
     "pg": "~8.11.3",
